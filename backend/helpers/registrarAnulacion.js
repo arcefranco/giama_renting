@@ -24,8 +24,8 @@ export const registrarAnulacion = async ({
   req,
   transaction = null,
 }) => {
-  const id_usuario = req.user?.id;
-  const usuario_email = req.user?.user;
+  const id_usuario = req?.user?.id || 1;
+  const usuario_email = req?.user?.user || "sistema";
 
   await giama_renting.query(
     `INSERT INTO historial_anulaciones
