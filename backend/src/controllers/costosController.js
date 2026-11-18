@@ -3261,19 +3261,26 @@ export const getDetalleAnulacionEgreso = async (req, res) => {
     let vehiculosAsociados = [];
     if (egreso.nro_asiento) {
       vehiculosAsociados = await giama_renting.query(
-        `SELECT ci.id, ci.id_vehiculo, ci.importe_total, ci.importe_neto, ci.importe_iva,
-                v.dominio, v.dominio_provisorio
+        `SELECT ci.id_vehiculo, v.dominio, v.dominio_provisorio, SUM(ci.importe_total) AS importe_total
          FROM costos_ingresos ci
          LEFT JOIN vehiculos v ON ci.id_vehiculo = v.id
-         WHERE ci.nro_asiento = ? AND ci.anulado = 0`,
+         WHERE ci.nro_asiento = ? AND ci.anulado = 0
+         GROUP BY ci.id_vehiculo, v.dominio, v.dominio_provisorio`,
         {
           type: QueryTypes.SELECT,
           replacements: [egreso.nro_asiento],
         }
       );
     } else {
-      vehiculosAsociados = [egreso];
+      vehiculosAsociados = [{
+        id_vehiculo: egreso.id_vehiculo,
+        dominio: egreso.dominio,
+        dominio_provisorio: egreso.dominio_provisorio,
+        importe_total: egreso.importe_total,
+      }];
     }
+
+    const cantidadVehiculosUnicos = vehiculosAsociados.length;
 
     // Verificar si tiene comprobante de proveedor en PA6 y si tiene OPR/ODP aplicada
     let tieneOPR = false;
@@ -3319,8 +3326,8 @@ export const getDetalleAnulacionEgreso = async (req, res) => {
     return res.send({
       status: true,
       egreso,
-      es_prorrateado: vehiculosAsociados.length > 1,
-      cantidad_vehiculos: vehiculosAsociados.length,
+      es_prorrateado: cantidadVehiculosUnicos > 1,
+      cantidad_vehiculos: cantidadVehiculosUnicos,
       vehiculos: vehiculosAsociados,
       tiene_opr: tieneOPR,
       opr_info: oprInfo,
@@ -3377,7 +3384,8 @@ export const anularEgresoProrrateado = async (req, res) => {
       );
     }
 
-    const cantidadVehiculos = registrosAsociados.length;
+    const cantidadVehiculos = new Set(registrosAsociados.map((r) => r.id_vehiculo)).size;
+    const cantidadRegistros = registrosAsociados.length;
 
     // 2. Verificar en PA6 si hay Orden de Pago (ODP/OPR) aplicada
     let idMovProveedor = null;
@@ -3510,14 +3518,46 @@ export const anularEgresoProrrateado = async (req, res) => {
 
       // B. Revertir proveedor en PA6 (si existía c_movprov)
       if (idMovProveedor) {
-        await pa7_giama_renting.query(
-          `DELETE FROM c_movprovctacte WHERE IdComprobante = ? OR IdAplicacion = ?`,
+        // Obtener datos clave de la factura para borrar de forma segura en c2_movprov y c_movprovctacte
+        const datosFactura = await pa7_giama_renting.query(
+          `SELECT Proveedor, TipoComprobante, NroComprobante FROM c_movprov WHERE IdMovProv = ? LIMIT 1`,
           {
-            type: QueryTypes.DELETE,
-            replacements: [idMovProveedor, idMovProveedor],
+            type: QueryTypes.SELECT,
+            replacements: [idMovProveedor],
             transaction: transaction_pa7,
           }
         );
+
+        const codProveedor = datosFactura.length ? datosFactura[0].Proveedor : null;
+        const tipoCompFactura = datosFactura.length ? datosFactura[0].TipoComprobante : null;
+        const nroCompFactura = datosFactura.length ? datosFactura[0].NroComprobante : null;
+
+        // Borrar cuenta corriente asegurando proveedor y comprobantes de factura/nota
+        if (codProveedor) {
+          await pa7_giama_renting.query(
+            `DELETE FROM c_movprovctacte 
+             WHERE IdProveedor = :codProveedor 
+               AND (IdComprobante = :idMovProveedor OR IdAplicacion = :idMovProveedor)
+               AND DenomComprobante IN ('FPA', 'FPC', 'CPA', 'CPC', 'DPA', 'DPC')`,
+            {
+              type: QueryTypes.DELETE,
+              replacements: { codProveedor, idMovProveedor },
+              transaction: transaction_pa7,
+            }
+          );
+        } else {
+          await pa7_giama_renting.query(
+            `DELETE FROM c_movprovctacte 
+             WHERE (IdComprobante = ? OR IdAplicacion = ?)
+               AND DenomComprobante IN ('FPA', 'FPC', 'CPA', 'CPC', 'DPA', 'DPC')`,
+            {
+              type: QueryTypes.DELETE,
+              replacements: [idMovProveedor, idMovProveedor],
+              transaction: transaction_pa7,
+            }
+          );
+        }
+
         await pa7_giama_renting.query(
           `DELETE FROM c_movprovdetalles WHERE IdMovProveedor = ?`,
           {
@@ -3542,14 +3582,21 @@ export const anularEgresoProrrateado = async (req, res) => {
             transaction: transaction_pa7,
           }
         );
-        await pa7_giama_renting.query(
-          `DELETE FROM c2_movprov WHERE IdMovProv = ?`,
-          {
-            type: QueryTypes.DELETE,
-            replacements: [idMovProveedor],
-            transaction: transaction_pa7,
-          }
-        );
+
+        // En c2_movprov NO borrar por IdMovProv (tienen autoincrementales independientes)
+        if (codProveedor && tipoCompFactura && nroCompFactura) {
+          await pa7_giama_renting.query(
+            `DELETE FROM c2_movprov 
+             WHERE Proveedor = :codProveedor 
+               AND TipoComprobante = :tipoCompFactura 
+               AND NroComprobante = :nroCompFactura`,
+            {
+              type: QueryTypes.DELETE,
+              replacements: { codProveedor, tipoCompFactura, nroCompFactura },
+              transaction: transaction_pa7,
+            }
+          );
+        }
       }
 
       // C. Revertir en giama_renting (costos_ingresos)
