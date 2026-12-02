@@ -1,5 +1,6 @@
 import {
   getFunction,
+  getObjectFunction,
   postArrayFunction,
   postFunction,
 } from "../axios/axiosFunctions";
@@ -91,6 +92,18 @@ const getPagosCabify = async () => {
   return getFunction("costos/pagosCabify");
 };
 
+const getDetalleAnulacionEgreso = async (id) => {
+  const res = await getObjectFunction(`costos/detalleAnulacionEgreso/${id}`);
+  if (res?.status && res?.data) {
+    return res.data;
+  }
+  return res;
+};
+
+const anularEgresoProrrateado = async (data) => {
+  return postFunction("costos/anularEgresoProrrateado", data);
+};
+
 const costosService = {
   getCuentasContables,
   postConceptoCostos,
@@ -102,6 +115,8 @@ const costosService = {
   getCostosIngresosByIdVehiculo,
   prorrateo,
   ingresos_seguros,
+  getDetalleAnulacionEgreso,
+  anularEgresoProrrateado,
   postImportacionesMultas,
   preprocesarMultas,
   confirmarImportacionMultas,

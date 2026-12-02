@@ -98,6 +98,16 @@ export const prorrateo = createAsyncThunk(
     )
 );
 
+export const anularEgresoProrrateado = createAsyncThunk(
+  "costos/anularEgresoProrrateado",
+  async (data, { rejectWithValue }) =>
+    handleAsyncThunk(
+      () => costosService.anularEgresoProrrateado(data),
+      responses.successObject,
+      rejectWithValue
+    )
+);
+
 export const ingresos_seguros = createAsyncThunk(
   "ingresos_seguros",
   async (data, { rejectWithValue }) =>
@@ -360,6 +370,23 @@ export const costosSlice = createSlice({
       state.message = action.payload.message;
     });
     builder.addCase(prorrateo.rejected, (state, action) => {
+      state.isLoading = false;
+      state.isError = true;
+      state.isSuccess = false;
+      state.message = action.payload.message;
+    });
+    builder.addCase(anularEgresoProrrateado.pending, (state) => {
+      state.isLoading = true;
+      state.isSuccess = false;
+      state.isError = false;
+    });
+    builder.addCase(anularEgresoProrrateado.fulfilled, (state, action) => {
+      state.isLoading = false;
+      state.isSuccess = true;
+      state.isError = false;
+      state.message = action.payload.message;
+    });
+    builder.addCase(anularEgresoProrrateado.rejected, (state, action) => {
       state.isLoading = false;
       state.isError = true;
       state.isSuccess = false;
