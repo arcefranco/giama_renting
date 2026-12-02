@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
-import {BrowserRouter} from 'react-router-dom'
+import { BrowserRouter } from 'react-router-dom'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
@@ -10,6 +10,7 @@ import { locale } from 'devextreme/localization';
 import { loadMessages } from 'devextreme/localization';
 import * as messagesEs from 'devextreme/localization/messages/es.json';
 import { PersistGate } from 'redux-persist/integration/react';
+import ErrorBoundary from './utils/ErrorBoundary.jsx'
 const base = import.meta.env.VITE_BASENAME || "/";
 
 
@@ -19,10 +20,12 @@ locale('es');
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <Provider store={store}>
-  <PersistGate loading={null} persistor={persistor}>
-  <BrowserRouter basename={base}>
-    <App />
-  </BrowserRouter>
-  </PersistGate>
+    <PersistGate loading={null} persistor={persistor}>
+      <BrowserRouter basename={base}>
+        <ErrorBoundary>
+          <App />
+        </ErrorBoundary>
+      </BrowserRouter>
+    </PersistGate>
   </Provider>
-  )
+)

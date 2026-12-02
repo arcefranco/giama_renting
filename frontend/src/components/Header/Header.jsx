@@ -80,7 +80,7 @@ const menuItems = [
     ]
   }
 ];
-
+  
 
 const Header = () => {
   const { roles, nombre, username, alertas } = useSelector((state) => state.loginReducer)
@@ -174,10 +174,7 @@ const Header = () => {
               }
               {
                 contratosAVencer?.length ?
-                  <div className={styles.containerBtnNotif} style={{
-                    display: "flex",
-                    justifyContent: "space-around"
-                  }}>
+                  <div className={styles.containerBtnNotif}>
                     <button onClick={() => navigate("/alquileres/contrato/reporte/a-vencer")}>Ir</button>
                     <button onClick={() => dispatch(getContratosAVencer())}>Actualizar</button>
                   </div> : ""
