@@ -61,16 +61,17 @@ export const PagosClientes = () => {
         }
     }, [])
     useEffect(() => {
-        if (form.id_cliente) {
-            dispatch(getCtaCteCliente({ id_cliente: form.id_cliente, ver_anulados: verAnulados }))
+        const clienteId = id || form.id_cliente;
+        if (clienteId) {
+            dispatch(getCtaCteCliente({ id_cliente: clienteId, ver_anulados: verAnulados }));
         }
-    }, [form.id_cliente, verAnulados])
+    }, [id, form.id_cliente, verAnulados]);
+
     useEffect(() => {
         if (id) {
-            dispatch(getCtaCteCliente({ id_cliente: id, ver_anulados: verAnulados }))
-            dispatch(getClientesById({ id: id }))
+            dispatch(getClientesById({ id }));
         }
-    }, [id, verAnulados])
+    }, [id]);
 
 
     const { clientes, cliente } = useSelector((state) => state.clientesReducer)
@@ -428,7 +429,7 @@ export const PagosClientes = () => {
     const renderAnulacion = (data) => {
         const row = data.data
         const isDeposito = row.concepto && (row.concepto.toLowerCase().includes("deposito") || row.concepto.toLowerCase().includes("depósito") || row.concepto.toLowerCase().includes("gtia") || row.concepto.toLowerCase().includes("garantía"));
-        
+
         const saldoGarantia = (row.debe || 0) - (row.garantia_devuelta || 0);
 
         // Fila ya anulada → mostrar botón "Ver motivo"
@@ -451,8 +452,8 @@ export const PagosClientes = () => {
             return (
                 <button
                     onClick={() => {
-                        setFormDevolucion(prev => ({ 
-                            ...prev, 
+                        setFormDevolucion(prev => ({
+                            ...prev,
                             importe: saldoGarantia,
                             id_contrato: row.id_registro
                         }))
@@ -626,8 +627,8 @@ export const PagosClientes = () => {
             if (disposition && disposition.indexOf('attachment') !== -1) {
                 const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
                 const matches = filenameRegex.exec(disposition);
-                if (matches != null && matches[1]) { 
-                  fileName = matches[1].replace(/['"]/g, '');
+                if (matches != null && matches[1]) {
+                    fileName = matches[1].replace(/['"]/g, '');
                 }
             }
             const blob = new Blob([response.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -772,10 +773,10 @@ export const PagosClientes = () => {
                 <Column dataField="nro_comprobante" caption="Nro. recibo/factura" />
                 <Column dataField="debe" alignment="right" caption="Debe" cellRender={renderImportes} />
                 <Column dataField="haber" alignment="right" caption="Haber" cellRender={renderImportes} />
-                <Column 
-                    dataField="garantia_devuelta" 
-                    alignment="right" 
-                    caption="Garantía Dev." 
+                <Column
+                    dataField="garantia_devuelta"
+                    alignment="right"
+                    caption="Garantía Dev."
                     cellRender={(data) => {
                         const val = Number(data.value);
                         if (!val || val <= 0) return "";
@@ -808,7 +809,7 @@ export const PagosClientes = () => {
                             );
                         }
                         return formatted;
-                    }} 
+                    }}
                 />
                 <Column dataField="saldo" alignment="right" caption="Saldo" cellRender={renderSaldo} />
                 <Column caption="" cellRender={renderAnulacion} />
@@ -1102,7 +1103,7 @@ export const PagosClientes = () => {
                                         type="number"
                                         value={formDevolucion.importe}
                                         onChange={(e) => setFormDevolucion({ ...formDevolucion, importe: e.target.value })}
-                                        style={{ width: "100%", boxSizing: "border-box", padding: "8px 12px", borderRadius: "6px", border: "1px solid #ddd", fontSize: "14px" }} 
+                                        style={{ width: "100%", boxSizing: "border-box", padding: "8px 12px", borderRadius: "6px", border: "1px solid #ddd", fontSize: "14px" }}
                                     />
                                 </div>
                             </div>
@@ -1131,8 +1132,8 @@ export const PagosClientes = () => {
                                     disabled={isDevolviendo}
                                     onClick={() => handleProcesarDevolucion()}
                                     style={{ padding: "10px 24px", borderRadius: "8px", border: "none", backgroundColor: "#800000", color: "#fff", fontSize: "14px", fontWeight: 600, cursor: isDevolviendo ? "not-allowed" : "pointer", boxShadow: "0 4px 12px rgba(128,0,0,0.3)", opacity: isDevolviendo ? 0.6 : 1 }}
-                                    onMouseEnter={e => { if(!isDevolviendo) e.currentTarget.style.backgroundColor = "#a00000" }}
-                                    onMouseLeave={e => { if(!isDevolviendo) e.currentTarget.style.backgroundColor = "#800000" }}
+                                    onMouseEnter={e => { if (!isDevolviendo) e.currentTarget.style.backgroundColor = "#a00000" }}
+                                    onMouseLeave={e => { if (!isDevolviendo) e.currentTarget.style.backgroundColor = "#800000" }}
                                 >
                                     {isDevolviendo ? "Procesando..." : "Procesar Devolución"}
                                 </button>
