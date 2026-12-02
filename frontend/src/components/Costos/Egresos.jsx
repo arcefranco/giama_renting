@@ -200,10 +200,11 @@ const Egresos = () => {
   }, [conceptos])
 
   useEffect(() => { /**FILTRADO DE COSTOS EN DATAGRID */
-    if (costos_ingresos_vehiculo?.length) {
+    if (Array.isArray(costos_ingresos_vehiculo)) {
       setEgresosFiltrados(costos_ingresos_vehiculo.filter(e => e.ingreso_egreso === "E"))
+    } else {
+      setEgresosFiltrados([])
     }
-
   }, [costos_ingresos_vehiculo])
 
   /* useEffect(() => { 
@@ -1083,7 +1084,11 @@ const Egresos = () => {
         isOpen={modalAnular.isOpen}
         costo={modalAnular.costo}
         onClose={() => setModalAnular({ isOpen: false, costo: null })}
-        onSuccess={() => {
+        onSuccess={(res) => {
+          toast.success(res?.message || "Egreso anulado con éxito.", {
+            position: "bottom-center",
+            autoClose: 5000,
+          });
           if (form.id_vehiculo) {
             dispatch(getCostosIngresosByIdVehiculo({ id: form.id_vehiculo }));
           }

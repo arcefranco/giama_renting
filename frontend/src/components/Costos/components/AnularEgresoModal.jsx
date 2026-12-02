@@ -58,7 +58,7 @@ const AnularEgresoModal = ({ isOpen, onClose, costo, onSuccess }) => {
       ).unwrap();
 
       if (res?.status) {
-        if (onSuccess) onSuccess();
+        if (onSuccess) onSuccess(res);
         onClose();
       } else {
         setErrorMessage(res?.message || "Error al anular el egreso.");
@@ -135,7 +135,7 @@ const AnularEgresoModal = ({ isOpen, onClose, costo, onSuccess }) => {
 
               {detalle?.tiene_opr && (
                 <div className={styles.errorBox}>
-                  <strong> Operación bloqueada:</strong> La factura posee una Orden de Pago (OPR) aplicada en PA6.
+                  <strong> Operación bloqueada:</strong> No se puede anular porque tiene una Orden de Pago (ODP{detalle.opr_info?.IdODP ? ` N° ${detalle.opr_info.IdODP}` : ""}) activa en PA6.
                   Debe anular primero la orden de pago en PA6 antes de poder anular este egreso.
                 </div>
               )}

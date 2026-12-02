@@ -3257,6 +3257,9 @@ export const getDetalleAnulacionEgreso = async (req, res) => {
     if (egreso.anulado === 1) {
       return res.send({ status: false, message: "Este egreso ya se encuentra anulado" });
     }
+    if (egreso.ingreso_egreso !== "E") {
+      return res.send({ status: false, message: "El registro seleccionado no corresponde a un egreso" });
+    }
 
     let vehiculosAsociados = [];
     if (egreso.nro_asiento) {
@@ -3353,7 +3356,10 @@ export const anularEgresoProrrateado = async (req, res) => {
   try {
     // 1. Buscar registro original
     const rows = await giama_renting.query(
-      `SELECT * FROM costos_ingresos WHERE id = ?`,
+      `SELECT ci.*, cc.ingreso_egreso
+       FROM costos_ingresos ci
+       JOIN conceptos_costos cc ON ci.id_concepto = cc.id
+       WHERE ci.id = ?`,
       {
         type: QueryTypes.SELECT,
         replacements: [id_costo_ingreso],
@@ -3367,6 +3373,9 @@ export const anularEgresoProrrateado = async (req, res) => {
     const egreso = rows[0];
     if (egreso.anulado === 1) {
       return res.send({ status: false, message: "El egreso ya se encuentra anulado" });
+    }
+    if (egreso.ingreso_egreso !== "E") {
+      return res.send({ status: false, message: "El registro seleccionado no corresponde a un egreso" });
     }
 
     const nro_asiento_original = egreso.nro_asiento;
@@ -3385,7 +3394,8 @@ export const anularEgresoProrrateado = async (req, res) => {
     }
 
     const cantidadVehiculos = new Set(registrosAsociados.map((r) => r.id_vehiculo)).size;
-    const cantidadRegistros = registrosAsociados.length;
+    const esProrrateado = cantidadVehiculos > 1;
+    const etiquetaEgreso = esProrrateado ? "egreso prorrateado" : "egreso";
 
     // 2. Verificar en PA6 si hay Orden de Pago (ODP/OPR) aplicada
     let idMovProveedor = null;
@@ -3422,9 +3432,58 @@ export const anularEgresoProrrateado = async (req, res) => {
         if (odp.length > 0) {
           return res.send({
             status: false,
-            message: `No se puede anular: la factura del proveedor posee la Orden de Pago N° ${odp[0].IdODP || odp[0].NroComprobante} aplicada en PA6. Debe anular la orden de pago primero.`,
+            message: `No se puede anular porque tiene una Orden de Pago (ODP N° ${odp[0].IdODP || odp[0].NroComprobante}) activa en PA6. Debe anular la orden de pago primero.`,
           });
         }
+      }
+    }
+
+    // Obtener números de contra-asiento FUERA de transaction_pa7 (los SPs del numerador hacen COMMIT implícito)
+    let NroAsiento_nuevo = null;
+    let NroAsientoSecundario_nuevo = null;
+    let asientoSecundarioOrig = null;
+
+    if (nro_asiento_original) {
+      const [usoAsiento] = await pa7_giama_renting.query(
+        `SELECT COUNT(DISTINCT DATE(Fecha)) AS fechas
+         FROM c_movimientos WHERE NroAsiento = ?`,
+        {
+          type: QueryTypes.SELECT,
+          replacements: [nro_asiento_original],
+        }
+      );
+      if (Number(usoAsiento?.fechas) > 1) {
+        return res.send({
+          status: false,
+          message: `El asiento ${nro_asiento_original} está compartido con otros movimientos en contabilidad; no se puede anular automáticamente.`,
+        });
+      }
+
+      const asientoOrig = await pa7_giama_renting.query(
+        `SELECT AsientoSecundario FROM c_movimientos WHERE NroAsiento = ? AND AsientoSecundario IS NOT NULL LIMIT 1`,
+        {
+          type: QueryTypes.SELECT,
+          replacements: [nro_asiento_original],
+        }
+      );
+      asientoSecundarioOrig = asientoOrig.length ? asientoOrig[0].AsientoSecundario : null;
+      NroAsiento_nuevo = await getNumeroAsiento();
+      const [usadoC1] = await pa7_giama_renting.query(
+        `SELECT 1 AS usado FROM c_movimientos WHERE NroAsiento = ? LIMIT 1`,
+        {
+          type: QueryTypes.SELECT,
+          replacements: [NroAsiento_nuevo],
+        }
+      );
+      if (usadoC1) {
+        return res.send({
+          status: false,
+          message: `El numerador de asientos (NUMA) entregó el número ${NroAsiento_nuevo}, que ya está usado en c_movimientos. Actualice el numerador antes de anular.`,
+        });
+      }
+
+      if (asientoSecundarioOrig) {
+        NroAsientoSecundario_nuevo = await getNumeroAsientoSecundario();
       }
     }
 
@@ -3434,25 +3493,10 @@ export const anularEgresoProrrateado = async (req, res) => {
 
     try {
       const fechaHoy = getTodayDate();
-      let NroAsiento_nuevo = null;
-      let NroAsientoSecundario_nuevo = null;
 
       // A. Revertir contabilidad en PA6 si hay asiento original
       if (nro_asiento_original) {
-        NroAsiento_nuevo = await getNumeroAsiento();
-        NroAsientoSecundario_nuevo = await getNumeroAsientoSecundario();
         const nro_comprobante_asd = padWithZeros(`${NroAsiento_nuevo}`, 13);
-
-        // Buscar si el asiento original tenía AsientoSecundario
-        const asientoOrig = await pa7_giama_renting.query(
-          `SELECT AsientoSecundario FROM c_movimientos WHERE NroAsiento = ? AND AsientoSecundario IS NOT NULL LIMIT 1`,
-          {
-            type: QueryTypes.SELECT,
-            replacements: [nro_asiento_original],
-            transaction: transaction_pa7,
-          }
-        );
-        const asientoSecundarioOrig = asientoOrig.length ? asientoOrig[0].AsientoSecundario : null;
 
         // Contra-asiento en c_movimientos
         await pa7_giama_renting.query(
@@ -3465,7 +3509,7 @@ export const anularEgresoProrrateado = async (req, res) => {
             Cuenta,
             CASE WHEN DH = 'D' THEN 'H' ELSE 'D' END AS DH,
             Importe,
-            CONCAT('Anulación de egreso prorrateado asiento ', :nro_asiento_original) AS Concepto,
+            CONCAT('Anulación de ', :etiquetaEgreso, ' asiento ', :nro_asiento_original) AS Concepto,
             'ASD' AS TipoComprobante,
             :nro_comprobante_asd AS NroComprobante,
             :NroAsientoSecundario_nuevo AS AsientoSecundario
@@ -3476,6 +3520,7 @@ export const anularEgresoProrrateado = async (req, res) => {
             replacements: {
               fechaHoy,
               NroAsiento_nuevo,
+              etiquetaEgreso,
               nro_asiento_original,
               nro_comprobante_asd,
               NroAsientoSecundario_nuevo,
@@ -3496,7 +3541,7 @@ export const anularEgresoProrrateado = async (req, res) => {
               Cuenta,
               CASE WHEN DH = 'D' THEN 'H' ELSE 'D' END AS DH,
               Importe,
-              CONCAT('Anulación de egreso prorrateado asiento ', :nro_asiento_original) AS Concepto,
+              CONCAT('Anulación de ', :etiquetaEgreso, ' asiento ', :nro_asiento_original) AS Concepto,
               'ASD' AS TipoComprobante,
               :nro_comprobante_asd AS NroComprobante
             FROM c2_movimientos
@@ -3506,6 +3551,7 @@ export const anularEgresoProrrateado = async (req, res) => {
               replacements: {
                 fechaHoy,
                 NroAsientoSecundario_nuevo,
+                etiquetaEgreso,
                 nro_asiento_original,
                 nro_comprobante_asd,
                 asientoSecundarioOrig,
@@ -3626,7 +3672,7 @@ export const anularEgresoProrrateado = async (req, res) => {
         id_registro: id_costo_ingreso,
         id_movimiento: idMovProveedor || null,
         nro_asiento_anulacion: NroAsiento_nuevo || null,
-        concepto: `Anulación egreso prorrateado comprobante ${comprobante || "S/C"} (asiento ${nro_asiento_original || "S/A"}) en ${cantidadVehiculos} vehículo(s)`,
+        concepto: `Anulación ${etiquetaEgreso} comprobante ${comprobante || "S/C"} (asiento ${nro_asiento_original || "S/A"}) en ${cantidadVehiculos} vehículo(s)`,
         motivo,
         req,
         transaction: transaction_giama,
@@ -3637,7 +3683,7 @@ export const anularEgresoProrrateado = async (req, res) => {
 
       return res.send({
         status: true,
-        message: `Egreso prorrateado anulado con éxito en los ${cantidadVehiculos} vehículo(s) asociados.`,
+        message: `${esProrrateado ? "Egreso prorrateado" : "Egreso"} anulado con éxito en ${cantidadVehiculos === 1 ? "el vehículo asociado" : `los ${cantidadVehiculos} vehículos asociados`}.`,
         cantidad_afectados: cantidadVehiculos,
         nro_asiento_anulacion: NroAsiento_nuevo,
       });
