@@ -6,7 +6,6 @@ import {
 } from '../../reducers/Costos/costosSlice.js';
 import { prorrateo, reset } from "../../reducers/Costos/costosSlice.js"
 import { getVehiculos, resetVehiculo } from '../../reducers/Vehiculos/vehiculosSlice'
-import { getClientes } from '../../reducers/Clientes/clientesSlice.js';
 import { getModelos, getProveedores, getFormasDeCobro } from '../../reducers/Generales/generalesSlice'
 import { locale } from 'devextreme/localization';
 import 'devextreme/dist/css/dx.carmine.css';
@@ -95,21 +94,10 @@ const Prorrateo = () => {
   const [totalIVA, setTotalIVA] = useState(0);
   const [totalPerc, setTotalPerc] = useState(0);
 
-
-  const [totalNeto_1, setTotalNeto_1] = useState(0)
-  const [totalNeto_2, setTotalNeto_2] = useState(0)
-  const [totalNeto_3, setTotalNeto_3] = useState(0)
-
-
-
-  const [egresosFiltrados, setEgresosFiltrados] = useState([])
-
-
   useEffect(() => {
     dispatch(getConceptosCostos());
     dispatch(getModelos());
     dispatch(getVehiculos());
-    dispatch(getClientes());
     dispatch(getFormasDeCobro());
     dispatch(getProveedores());
     locale("es");

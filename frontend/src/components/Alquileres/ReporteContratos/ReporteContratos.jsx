@@ -41,7 +41,7 @@ const ReporteContratos = () => {
   });
 
   const [remitoParaImprimir, setRemitoParaImprimir] = useState(null);
-  
+
   const [modalFacturacionMasiva, setModalFacturacionMasiva] = useState(false);
   const [modalValoresModelos, setModalValoresModelos] = useState(false);
 
@@ -64,7 +64,6 @@ const ReporteContratos = () => {
 
   useEffect(() => {
     Promise.all([
-      dispatch(getContratos({ fecha_desde: "", fecha_hasta: "", vigentes: 1 })),
       dispatch(getVehiculos()),
       dispatch(getClientes()),
       dispatch(getModelos())
@@ -102,7 +101,7 @@ const ReporteContratos = () => {
     dispatch(getContratos({ fecha_desde: "", fecha_hasta: "", vigentes: form.vigentes }))
   }, [form.vigentes]);
 
-  
+
   const opcionesVehiculosLibres = useMemo(() => {
     if (!vehiculos) return [];
     return vehiculos
@@ -123,7 +122,7 @@ const ReporteContratos = () => {
       toast.error("Debe seleccionar un vehículo nuevo");
       return;
     }
-    
+
     dispatch(cambioVehiculo({
       id_contrato: modalCambioVehiculo.id_contrato,
       id_vehiculo: modalCambioVehiculo.id_vehiculo_nuevo
@@ -444,16 +443,16 @@ const ReporteContratos = () => {
   return (
     <div className={styles.container}>
       <ToastContainer />
-      <FacturacionMasivaModal 
-        visible={modalFacturacionMasiva} 
+      <FacturacionMasivaModal
+        visible={modalFacturacionMasiva}
         onClose={() => {
           setModalFacturacionMasiva(false);
           handleActualizar();
-        }} 
-        contratos={contratos} 
-        clientes={clientes} 
-        vehiculos={vehiculos} 
-        modelos={modelos} 
+        }}
+        contratos={contratos}
+        clientes={clientes}
+        vehiculos={vehiculos}
+        modelos={modelos}
       />
 
       {/* ===== MODAL RENOVACIÓN DE FLOTA ===== */}
@@ -478,18 +477,18 @@ const ReporteContratos = () => {
                   {modalFlota.vehiculos_flota.map(v => {
                     const isSelected = modalFlota.alquileres_ids.includes(v.id_alquiler);
                     return (
-                      <li 
-                        key={v.id} 
+                      <li
+                        key={v.id}
                         onClick={() => {
                           setModalFlota(prev => {
-                            const newIds = isSelected 
+                            const newIds = isSelected
                               ? prev.alquileres_ids.filter(id => id !== v.id_alquiler)
                               : [...prev.alquileres_ids, v.id_alquiler];
                             return { ...prev, alquileres_ids: newIds };
                           });
                         }}
                         style={{
-                          background: isSelected ? '#1a1a2e' : '#e0e0e0', 
+                          background: isSelected ? '#1a1a2e' : '#e0e0e0',
                           color: isSelected ? '#fff' : '#666',
                           borderRadius: '4px', padding: '3px 8px',
                           fontSize: '11px', fontWeight: 'bold',
@@ -582,44 +581,44 @@ const ReporteContratos = () => {
         </div>
       )}
       <h2 style={{ marginTop: '20px', marginBottom: '10px' }}>Listado de contratos</h2>
-      
+
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '15px', alignItems: 'center', marginBottom: '15px' }}>
-        <button 
-          onClick={handleActualizar} 
+        <button
+          onClick={handleActualizar}
           className={styles.refreshButton}
           style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
         >
           <i className="fa-solid fa-rotate" style={{ fontSize: '14px' }}></i> Actualizar reporte
         </button>
-        
+
         {userRoles.includes("2") && (
-          <button 
-            onClick={() => setModalValoresModelos(true)} 
+          <button
+            onClick={() => setModalValoresModelos(true)}
             className={styles.refreshButton}
-            style={{ 
-              backgroundColor: '#800020', 
-              color: '#fff', 
-              border: 'none', 
-              display: 'flex', 
-              alignItems: 'center', 
-              gap: '8px' 
+            style={{
+              backgroundColor: '#800020',
+              color: '#fff',
+              border: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
             }}
           >
             <i className="fa-solid fa-tags" style={{ fontSize: '14px' }}></i> Valores por Modelo
           </button>
         )}
-        
+
         {userRoles.includes("2") && (
-          <button 
-            onClick={() => setModalFacturacionMasiva(true)} 
+          <button
+            onClick={() => setModalFacturacionMasiva(true)}
             className={styles.refreshButton}
-            style={{ 
-              backgroundColor: '#800020', 
-              color: '#fff', 
-              border: 'none', 
-              display: 'flex', 
-              alignItems: 'center', 
-              gap: '8px' 
+            style={{
+              backgroundColor: '#800020',
+              color: '#fff',
+              border: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
             }}
           >
             <i className="fa-solid fa-file-invoice-dollar" style={{ fontSize: '15px' }}></i> Facturación Masiva
@@ -706,7 +705,7 @@ const ReporteContratos = () => {
             <h3 style={{ marginTop: 0, marginBottom: '1.5rem', fontSize: '18px', color: '#333' }}>
               Cambiar Vehículo del Contrato
             </h3>
-            
+
             <div style={{ marginBottom: '1.5rem' }}>
               <label style={{ display: 'block', fontSize: '12px', marginBottom: '8px', color: '#555' }}>
                 Seleccione el nuevo vehículo a entregar:
