@@ -9,7 +9,9 @@ import {
   postCostos_Ingresos,
   updateConceptoCostos,
   prorrateo,
-  ingresos_seguros
+  ingresos_seguros,
+  getDetalleAnulacionEgreso,
+  anularEgresoProrrateado
 } from "../controllers/costosController.js";
 import { auth } from "../middlewares/auth.js";
 
@@ -137,4 +139,6 @@ costosRouter.get(
 );
 
 costosRouter.post("/prorrateo", auth, prorrateo);
+costosRouter.get("/detalleAnulacionEgreso/:id", auth, getDetalleAnulacionEgreso);
+costosRouter.post("/anularEgresoProrrateado", auth, anularEgresoProrrateado);
 export default costosRouter;

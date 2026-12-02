@@ -19,6 +19,7 @@ import { renderEstadoVehiculo } from '../../utils/renderEstadoVehiculo';
 import Select from 'react-select';
 import { useToastFeedback } from '../../customHooks/useToastFeedback.jsx';
 import { resetIngreso } from '../../reducers/Recibos/recibosSlice.js';
+import AnularEgresoModal from './components/AnularEgresoModal.jsx';
 
 
 const Egresos = () => {
@@ -28,6 +29,7 @@ const Egresos = () => {
   const dispatch = useDispatch()
   const { costos_ingresos_vehiculo, conceptos, isLoading: isLoadingCostos } = useSelector((state) => state.costosReducer)
   const { isError, isSuccess, isLoading, message } = useSelector((state) => state.egresosReducer)
+  const [modalAnular, setModalAnular] = useState({ isOpen: false, costo: null });
 
   const { vehiculo, vehiculos } = useSelector((state) => state.vehiculosReducer)
   const { username } = useSelector((state) => state.loginReducer)
@@ -198,10 +200,11 @@ const Egresos = () => {
   }, [conceptos])
 
   useEffect(() => { /**FILTRADO DE COSTOS EN DATAGRID */
-    if (costos_ingresos_vehiculo?.length) {
+    if (Array.isArray(costos_ingresos_vehiculo)) {
       setEgresosFiltrados(costos_ingresos_vehiculo.filter(e => e.ingreso_egreso === "E"))
+    } else {
+      setEgresosFiltrados([])
     }
-
   }, [costos_ingresos_vehiculo])
 
   /* useEffect(() => { 
@@ -594,6 +597,19 @@ const Egresos = () => {
     return <span>{conceptos.find(e => e.id == idConcepto)?.nombre}</span>
   }
 
+  const renderAcciones = (cellData) => {
+    return (
+      <button
+        type="button"
+        className={styles.btnAnular}
+        title="Anular egreso"
+        onClick={() => setModalAnular({ isOpen: true, costo: cellData.data })}
+      >
+        Anular
+      </button>
+    );
+  };
+
   const customStyles = {
     container: (provided) => ({
       ...provided,
@@ -683,6 +699,13 @@ const Egresos = () => {
         <Column dataField="importe_otros_impuestos" alignment="right" caption="Otros impuestos" />
         <Column dataField="importe_total" alignment="right" caption="Total" />
         <Column dataField="observacion" caption="Observación" />
+        <Column
+          caption="Acción"
+          alignment="center"
+          width={80}
+          cellRender={renderAcciones}
+          allowSorting={false}
+        />
         <Summary>
           <TotalItem
             column="importe_neto"
@@ -1056,6 +1079,21 @@ const Egresos = () => {
         </button>
 
       </div>
+
+      <AnularEgresoModal
+        isOpen={modalAnular.isOpen}
+        costo={modalAnular.costo}
+        onClose={() => setModalAnular({ isOpen: false, costo: null })}
+        onSuccess={(res) => {
+          toast.success(res?.message || "Egreso anulado con éxito.", {
+            position: "bottom-center",
+            autoClose: 5000,
+          });
+          if (form.id_vehiculo) {
+            dispatch(getCostosIngresosByIdVehiculo({ id: form.id_vehiculo }));
+          }
+        }}
+      />
     </div>
   )
 }
