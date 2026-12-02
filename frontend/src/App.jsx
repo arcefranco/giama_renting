@@ -7,7 +7,6 @@ import ProtectedRoute from './ProtectedRoute';
 import ReporteVehiculos from './components/Vehiculos/ReporteVehiculos';
 import ImagenesVehiculo from './components/Vehiculos/ImagenesVehiculo';
 import UpdateVehiculo from './components/Vehiculos/UpdateVehiculo/UpdateVehiculo';
-import './App.css'
 import ClientesForm from './components/Clientes/ClientesForm';
 import ReporteClientes from './components/Clientes/ReporteClientes';
 import ImagenesClientes from './components/Clientes/ImagenesClientes';
@@ -57,6 +56,7 @@ import ImportacionesTelepases from "./components/Costos/ImportacionesTelepases";
 import ImportacionesCabify from "./components/Costos/ImportacionesCabify";
 import ReporteAsientos from "./components/Auditoria/ReporteAsientos";
 import ReporteFacturas from "./components/Auditoria/ReporteFacturas";
+import NotFound from "./utils/NotFound";
 function App() {
 
   return (
@@ -207,6 +207,7 @@ function App() {
             <Route path='/usuarios/reporte' element={<ReporteUsuarios />} />
           </Route>
 
+          <Route path='*' element={<NotFound />} />
         </Route>
       </Route>
     </Routes>

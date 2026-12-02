@@ -1,12 +1,15 @@
 import { Outlet } from "react-router-dom";
 import Header from "../components/Header/Header";
+import ErrorBoundary from "../utils/ErrorBoundary";
 
 const MainLayout = () => {
   return (
     <>
       <Header />
       <main>
-        <Outlet />
+        <ErrorBoundary>
+          <Outlet />
+        </ErrorBoundary>
       </main>
     </>
   );
