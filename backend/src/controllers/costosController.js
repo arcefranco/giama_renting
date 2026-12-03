@@ -20,6 +20,7 @@ import {
 } from "../../helpers/movimientosProveedores.js";
 import { toNumber } from "../../helpers/toNumber.js";
 import { insertPago } from "../../helpers/insertPago.js";
+import { registrarAnulacion } from "../../helpers/registrarAnulacion.js";
 
 export const getCuentasContables = async (req, res) => {
   try {
@@ -184,7 +185,8 @@ export const getCostosIngresosByIdVehiculo = async (req, res) => {
   const { id } = req.body;
   try {
     const resultado = await giama_renting.query(
-      `SELECT ci.*, cc.ingreso_egreso
+      `SELECT ci.*, cc.ingreso_egreso,
+              (SELECT COUNT(*) FROM costos_ingresos ci2 WHERE ci2.nro_asiento = ci.nro_asiento AND ci2.anulado = 0) AS cantidad_vehiculos_asiento
         FROM costos_ingresos ci
         JOIN conceptos_costos cc 
         ON ci.id_concepto = cc.id
@@ -3232,4 +3234,470 @@ export async function registrarIngresoMasivoConsolidado({
     console.error("Error en registrarIngresoMasivoConsolidado:", error);
     throw error;
   }
-}
+};
+
+export const getDetalleAnulacionEgreso = async (req, res) => {
+  const { id } = req.params;
+  try {
+    const registro = await giama_renting.query(
+      `SELECT ci.*, cc.nombre AS concepto_nombre, cc.ingreso_egreso,
+              v.dominio, v.dominio_provisorio
+       FROM costos_ingresos ci
+       JOIN conceptos_costos cc ON ci.id_concepto = cc.id
+       LEFT JOIN vehiculos v ON ci.id_vehiculo = v.id
+       WHERE ci.id = ?`,
+      {
+        type: QueryTypes.SELECT,
+        replacements: [id],
+      }
+    );
+
+    if (!registro.length) {
+      return res.send({ status: false, message: "No se encontró el registro de egreso" });
+    }
+
+    const egreso = registro[0];
+    if (egreso.anulado === 1) {
+      return res.send({ status: false, message: "Este egreso ya se encuentra anulado" });
+    }
+    if (egreso.ingreso_egreso !== "E") {
+      return res.send({ status: false, message: "El registro seleccionado no corresponde a un egreso" });
+    }
+
+    let vehiculosAsociados = [];
+    if (egreso.nro_asiento) {
+      vehiculosAsociados = await giama_renting.query(
+        `SELECT ci.id_vehiculo, v.dominio, v.dominio_provisorio, SUM(ci.importe_total) AS importe_total
+         FROM costos_ingresos ci
+         LEFT JOIN vehiculos v ON ci.id_vehiculo = v.id
+         WHERE ci.nro_asiento = ? AND ci.anulado = 0
+         GROUP BY ci.id_vehiculo, v.dominio, v.dominio_provisorio`,
+        {
+          type: QueryTypes.SELECT,
+          replacements: [egreso.nro_asiento],
+        }
+      );
+    } else {
+      vehiculosAsociados = [{
+        id_vehiculo: egreso.id_vehiculo,
+        dominio: egreso.dominio,
+        dominio_provisorio: egreso.dominio_provisorio,
+        importe_total: egreso.importe_total,
+      }];
+    }
+
+    const cantidadVehiculosUnicos = vehiculosAsociados.length;
+
+    // Verificar si tiene comprobante de proveedor en PA6 y si tiene OPR/ODP aplicada
+    let tieneOPR = false;
+    let oprInfo = null;
+    const nroCompClean = egreso.comprobante ? egreso.comprobante.replace(/^[A-Za-z]+-/, "").replace(/-/g, "") : null;
+
+    if (egreso.nro_asiento) {
+      const rel = await pa7_giama_renting.query(
+        `SELECT rel.IdMovProveedor 
+         FROM c_movprovrelaasiento rel
+         JOIN c_movprov mp ON rel.IdMovProveedor = mp.IdMovProv
+         WHERE rel.NroAsiento1 = :nroAsiento
+           ${nroCompClean ? `AND (mp.NroComprobante = :nroCompClean OR mp.NroComprobante LIKE CONCAT('%', :nroCompClean, '%'))` : ''}
+         ORDER BY rel.id DESC
+         LIMIT 1`,
+        {
+          type: QueryTypes.SELECT,
+          replacements: { nroAsiento: egreso.nro_asiento, nroCompClean },
+        }
+      );
+      if (rel.length > 0) {
+        const idMovProv = rel[0].IdMovProveedor;
+        // Verificar orden de pago en c_odp_movprov o en c_movprovctacte
+        const odp = await pa7_giama_renting.query(
+          `SELECT o.IdODP, c.NroComprobante, c.Importe 
+           FROM c_odp_movprov o
+           JOIN c_movprovctacte c ON o.IdMovProvCtaCte = c.IdMovProvCtaCte
+           WHERE (o.IdMovProv = :idMovProv OR c.IdComprobante = :idMovProv OR c.IdAplicacion = :idMovProv)
+             AND (o.Anulado = 0 OR o.Anulado IS NULL)
+           LIMIT 1`,
+          {
+            type: QueryTypes.SELECT,
+            replacements: { idMovProv },
+          }
+        );
+        if (odp.length > 0) {
+          tieneOPR = true;
+          oprInfo = odp[0];
+        }
+      }
+    }
+
+    return res.send({
+      status: true,
+      egreso,
+      es_prorrateado: cantidadVehiculosUnicos > 1,
+      cantidad_vehiculos: cantidadVehiculosUnicos,
+      vehiculos: vehiculosAsociados,
+      tiene_opr: tieneOPR,
+      opr_info: oprInfo,
+    });
+  } catch (error) {
+    console.error("Error en getDetalleAnulacionEgreso:", error);
+    const { body } = handleError(error, "Detalle anulación egreso", acciones.get);
+    return res.send(body);
+  }
+};
+
+export const anularEgresoProrrateado = async (req, res) => {
+  const { id_costo_ingreso, motivo } = req.body;
+
+  if (!id_costo_ingreso) {
+    return res.send({ status: false, message: "Se requiere el ID del costo a anular" });
+  }
+
+  if (!motivo || !motivo.trim()) {
+    return res.send({ status: false, message: "Debe ingresar un motivo para la anulación" });
+  }
+
+  try {
+    // 1. Buscar registro original
+    const rows = await giama_renting.query(
+      `SELECT ci.*, cc.ingreso_egreso
+       FROM costos_ingresos ci
+       JOIN conceptos_costos cc ON ci.id_concepto = cc.id
+       WHERE ci.id = ?`,
+      {
+        type: QueryTypes.SELECT,
+        replacements: [id_costo_ingreso],
+      }
+    );
+
+    if (!rows.length) {
+      return res.send({ status: false, message: "No se encontró el registro a anular" });
+    }
+
+    const egreso = rows[0];
+    if (egreso.anulado === 1) {
+      return res.send({ status: false, message: "El egreso ya se encuentra anulado" });
+    }
+    if (egreso.ingreso_egreso !== "E") {
+      return res.send({ status: false, message: "El registro seleccionado no corresponde a un egreso" });
+    }
+
+    const nro_asiento_original = egreso.nro_asiento;
+    const comprobante = egreso.comprobante;
+
+    // Buscar todos los costos vinculados al mismo asiento
+    let registrosAsociados = [egreso];
+    if (nro_asiento_original) {
+      registrosAsociados = await giama_renting.query(
+        `SELECT * FROM costos_ingresos WHERE nro_asiento = ? AND anulado = 0`,
+        {
+          type: QueryTypes.SELECT,
+          replacements: [nro_asiento_original],
+        }
+      );
+    }
+
+    const cantidadVehiculos = new Set(registrosAsociados.map((r) => r.id_vehiculo)).size;
+    const esProrrateado = cantidadVehiculos > 1;
+    const etiquetaEgreso = esProrrateado ? "egreso prorrateado" : "egreso";
+
+    // 2. Verificar en PA6 si hay Orden de Pago (ODP/OPR) aplicada
+    let idMovProveedor = null;
+    const nroCompClean = comprobante ? comprobante.replace(/^[A-Za-z]+-/, "").replace(/-/g, "") : null;
+
+    if (nro_asiento_original) {
+      const rel = await pa7_giama_renting.query(
+        `SELECT rel.IdMovProveedor 
+         FROM c_movprovrelaasiento rel
+         JOIN c_movprov mp ON rel.IdMovProveedor = mp.IdMovProv
+         WHERE rel.NroAsiento1 = :nroAsiento
+           ${nroCompClean ? `AND (mp.NroComprobante = :nroCompClean OR mp.NroComprobante LIKE CONCAT('%', :nroCompClean, '%'))` : ''}
+         ORDER BY rel.id DESC
+         LIMIT 1`,
+        {
+          type: QueryTypes.SELECT,
+          replacements: { nroAsiento: nro_asiento_original, nroCompClean },
+        }
+      );
+      if (rel.length > 0) {
+        idMovProveedor = rel[0].IdMovProveedor;
+        const odp = await pa7_giama_renting.query(
+          `SELECT o.IdODP, c.NroComprobante 
+           FROM c_odp_movprov o
+           JOIN c_movprovctacte c ON o.IdMovProvCtaCte = c.IdMovProvCtaCte
+           WHERE (o.IdMovProv = :idMovProv OR c.IdComprobante = :idMovProv OR c.IdAplicacion = :idMovProv)
+             AND (o.Anulado = 0 OR o.Anulado IS NULL)
+           LIMIT 1`,
+          {
+            type: QueryTypes.SELECT,
+            replacements: { idMovProv: idMovProveedor },
+          }
+        );
+        if (odp.length > 0) {
+          return res.send({
+            status: false,
+            message: `No se puede anular porque tiene una Orden de Pago (ODP N° ${odp[0].IdODP || odp[0].NroComprobante}) activa en PA6. Debe anular la orden de pago primero.`,
+          });
+        }
+      }
+    }
+
+    // Obtener números de contra-asiento FUERA de transaction_pa7 (los SPs del numerador hacen COMMIT implícito)
+    let NroAsiento_nuevo = null;
+    let NroAsientoSecundario_nuevo = null;
+    let asientoSecundarioOrig = null;
+
+    if (nro_asiento_original) {
+      const [usoAsiento] = await pa7_giama_renting.query(
+        `SELECT COUNT(DISTINCT DATE(Fecha)) AS fechas
+         FROM c_movimientos WHERE NroAsiento = ?`,
+        {
+          type: QueryTypes.SELECT,
+          replacements: [nro_asiento_original],
+        }
+      );
+      if (Number(usoAsiento?.fechas) > 1) {
+        return res.send({
+          status: false,
+          message: `El asiento ${nro_asiento_original} está compartido con otros movimientos en contabilidad; no se puede anular automáticamente.`,
+        });
+      }
+
+      const asientoOrig = await pa7_giama_renting.query(
+        `SELECT AsientoSecundario FROM c_movimientos WHERE NroAsiento = ? AND AsientoSecundario IS NOT NULL LIMIT 1`,
+        {
+          type: QueryTypes.SELECT,
+          replacements: [nro_asiento_original],
+        }
+      );
+      asientoSecundarioOrig = asientoOrig.length ? asientoOrig[0].AsientoSecundario : null;
+      NroAsiento_nuevo = await getNumeroAsiento();
+      const [usadoC1] = await pa7_giama_renting.query(
+        `SELECT 1 AS usado FROM c_movimientos WHERE NroAsiento = ? LIMIT 1`,
+        {
+          type: QueryTypes.SELECT,
+          replacements: [NroAsiento_nuevo],
+        }
+      );
+      if (usadoC1) {
+        return res.send({
+          status: false,
+          message: `El numerador de asientos (NUMA) entregó el número ${NroAsiento_nuevo}, que ya está usado en c_movimientos. Actualice el numerador antes de anular.`,
+        });
+      }
+
+      if (asientoSecundarioOrig) {
+        NroAsientoSecundario_nuevo = await getNumeroAsientoSecundario();
+      }
+    }
+
+    // 3. Iniciar transacciones
+    const transaction_giama = await giama_renting.transaction();
+    const transaction_pa7 = await pa7_giama_renting.transaction();
+
+    try {
+      const fechaHoy = getTodayDate();
+
+      // A. Revertir contabilidad en PA6 si hay asiento original
+      if (nro_asiento_original) {
+        const nro_comprobante_asd = padWithZeros(`${NroAsiento_nuevo}`, 13);
+
+        // Contra-asiento en c_movimientos
+        await pa7_giama_renting.query(
+          `INSERT INTO c_movimientos (
+            Fecha, NroAsiento, Cuenta, DH, Importe, Concepto, TipoComprobante, NroComprobante, AsientoSecundario
+          )
+          SELECT
+            :fechaHoy AS Fecha,
+            :NroAsiento_nuevo AS NroAsiento,
+            Cuenta,
+            CASE WHEN DH = 'D' THEN 'H' ELSE 'D' END AS DH,
+            Importe,
+            CONCAT('Anulación de ', :etiquetaEgreso, ' asiento ', :nro_asiento_original) AS Concepto,
+            'ASD' AS TipoComprobante,
+            :nro_comprobante_asd AS NroComprobante,
+            :NroAsientoSecundario_nuevo AS AsientoSecundario
+          FROM c_movimientos
+          WHERE NroAsiento = :nro_asiento_original`,
+          {
+            type: QueryTypes.INSERT,
+            replacements: {
+              fechaHoy,
+              NroAsiento_nuevo,
+              etiquetaEgreso,
+              nro_asiento_original,
+              nro_comprobante_asd,
+              NroAsientoSecundario_nuevo,
+            },
+            transaction: transaction_pa7,
+          }
+        );
+
+        // Contra-asiento en c2_movimientos
+        if (asientoSecundarioOrig) {
+          await pa7_giama_renting.query(
+            `INSERT INTO c2_movimientos (
+              Fecha, NroAsiento, Cuenta, DH, Importe, Concepto, TipoComprobante, NroComprobante
+            )
+            SELECT
+              :fechaHoy AS Fecha,
+              :NroAsientoSecundario_nuevo AS NroAsiento,
+              Cuenta,
+              CASE WHEN DH = 'D' THEN 'H' ELSE 'D' END AS DH,
+              Importe,
+              CONCAT('Anulación de ', :etiquetaEgreso, ' asiento ', :nro_asiento_original) AS Concepto,
+              'ASD' AS TipoComprobante,
+              :nro_comprobante_asd AS NroComprobante
+            FROM c2_movimientos
+            WHERE NroAsiento = :asientoSecundarioOrig`,
+            {
+              type: QueryTypes.INSERT,
+              replacements: {
+                fechaHoy,
+                NroAsientoSecundario_nuevo,
+                etiquetaEgreso,
+                nro_asiento_original,
+                nro_comprobante_asd,
+                asientoSecundarioOrig,
+              },
+              transaction: transaction_pa7,
+            }
+          );
+        }
+      }
+
+      // B. Revertir proveedor en PA6 (si existía c_movprov)
+      if (idMovProveedor) {
+        // Obtener datos clave de la factura para borrar de forma segura en c2_movprov y c_movprovctacte
+        const datosFactura = await pa7_giama_renting.query(
+          `SELECT Proveedor, TipoComprobante, NroComprobante FROM c_movprov WHERE IdMovProv = ? LIMIT 1`,
+          {
+            type: QueryTypes.SELECT,
+            replacements: [idMovProveedor],
+            transaction: transaction_pa7,
+          }
+        );
+
+        const codProveedor = datosFactura.length ? datosFactura[0].Proveedor : null;
+        const tipoCompFactura = datosFactura.length ? datosFactura[0].TipoComprobante : null;
+        const nroCompFactura = datosFactura.length ? datosFactura[0].NroComprobante : null;
+
+        // Borrar cuenta corriente asegurando proveedor y comprobantes de factura/nota
+        if (codProveedor) {
+          await pa7_giama_renting.query(
+            `DELETE FROM c_movprovctacte 
+             WHERE IdProveedor = :codProveedor 
+               AND (IdComprobante = :idMovProveedor OR IdAplicacion = :idMovProveedor)
+               AND DenomComprobante IN ('FPA', 'FPC', 'CPA', 'CPC', 'DPA', 'DPC')`,
+            {
+              type: QueryTypes.DELETE,
+              replacements: { codProveedor, idMovProveedor },
+              transaction: transaction_pa7,
+            }
+          );
+        } else {
+          await pa7_giama_renting.query(
+            `DELETE FROM c_movprovctacte 
+             WHERE (IdComprobante = ? OR IdAplicacion = ?)
+               AND DenomComprobante IN ('FPA', 'FPC', 'CPA', 'CPC', 'DPA', 'DPC')`,
+            {
+              type: QueryTypes.DELETE,
+              replacements: [idMovProveedor, idMovProveedor],
+              transaction: transaction_pa7,
+            }
+          );
+        }
+
+        await pa7_giama_renting.query(
+          `DELETE FROM c_movprovdetalles WHERE IdMovProveedor = ?`,
+          {
+            type: QueryTypes.DELETE,
+            replacements: [idMovProveedor],
+            transaction: transaction_pa7,
+          }
+        );
+        await pa7_giama_renting.query(
+          `DELETE FROM c_movprovrelaasiento WHERE IdMovProveedor = ?`,
+          {
+            type: QueryTypes.DELETE,
+            replacements: [idMovProveedor],
+            transaction: transaction_pa7,
+          }
+        );
+        await pa7_giama_renting.query(
+          `DELETE FROM c_movprov WHERE IdMovProv = ?`,
+          {
+            type: QueryTypes.DELETE,
+            replacements: [idMovProveedor],
+            transaction: transaction_pa7,
+          }
+        );
+
+        // En c2_movprov NO borrar por IdMovProv (tienen autoincrementales independientes)
+        if (codProveedor && tipoCompFactura && nroCompFactura) {
+          await pa7_giama_renting.query(
+            `DELETE FROM c2_movprov 
+             WHERE Proveedor = :codProveedor 
+               AND TipoComprobante = :tipoCompFactura 
+               AND NroComprobante = :nroCompFactura`,
+            {
+              type: QueryTypes.DELETE,
+              replacements: { codProveedor, tipoCompFactura, nroCompFactura },
+              transaction: transaction_pa7,
+            }
+          );
+        }
+      }
+
+      // C. Revertir en giama_renting (costos_ingresos)
+      if (nro_asiento_original) {
+        await giama_renting.query(
+          `UPDATE costos_ingresos SET anulado = 1, fecha_anulacion = ? WHERE nro_asiento = ? AND anulado = 0`,
+          {
+            type: QueryTypes.UPDATE,
+            replacements: [fechaHoy, nro_asiento_original],
+            transaction: transaction_giama,
+          }
+        );
+      } else {
+        await giama_renting.query(
+          `UPDATE costos_ingresos SET anulado = 1, fecha_anulacion = ? WHERE id = ?`,
+          {
+            type: QueryTypes.UPDATE,
+            replacements: [fechaHoy, id_costo_ingreso],
+            transaction: transaction_giama,
+          }
+        );
+      }
+
+      // D. Registrar auditoría en historial_anulaciones
+      await registrarAnulacion({
+        tipo: "costo_egreso",
+        id_registro: id_costo_ingreso,
+        id_movimiento: idMovProveedor || null,
+        nro_asiento_anulacion: NroAsiento_nuevo || null,
+        concepto: `Anulación ${etiquetaEgreso} comprobante ${comprobante || "S/C"} (asiento ${nro_asiento_original || "S/A"}) en ${cantidadVehiculos} vehículo(s)`,
+        motivo,
+        req,
+        transaction: transaction_giama,
+      });
+
+      await transaction_pa7.commit();
+      await transaction_giama.commit();
+
+      return res.send({
+        status: true,
+        message: `${esProrrateado ? "Egreso prorrateado" : "Egreso"} anulado con éxito en ${cantidadVehiculos === 1 ? "el vehículo asociado" : `los ${cantidadVehiculos} vehículos asociados`}.`,
+        cantidad_afectados: cantidadVehiculos,
+        nro_asiento_anulacion: NroAsiento_nuevo,
+      });
+    } catch (errInner) {
+      await transaction_pa7.rollback();
+      await transaction_giama.rollback();
+      throw errInner;
+    }
+  } catch (error) {
+    console.error("Error al anular egreso prorrateado:", error);
+    const { body } = handleError(error, "Anulación de egreso", acciones.post);
+    return res.send(body);
+  }
+};
