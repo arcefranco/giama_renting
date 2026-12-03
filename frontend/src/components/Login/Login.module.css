@@ -192,3 +192,13 @@
       transform: rotate(360deg);
     }
   }
+
+  @keyframes onAutoFillStart {
+    from {}
+    to {}
+  }
+
+  .input:-webkit-autofill {
+    animation-name: onAutoFillStart;
+    animation-duration: 0.001s;
+  }
