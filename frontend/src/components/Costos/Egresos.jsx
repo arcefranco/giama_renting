@@ -6,7 +6,6 @@ import {
 } from '../../reducers/Costos/costosSlice.js';
 import { postCostos_Ingresos, reset } from "../../reducers/Costos/egresosSlice.js"
 import { getVehiculos, getVehiculosById, resetVehiculo } from '../../reducers/Vehiculos/vehiculosSlice'
-import { getClientes } from '../../reducers/Clientes/clientesSlice.js';
 import { getModelos, getProveedores, getFormasDeCobro } from '../../reducers/Generales/generalesSlice'
 import { useParams } from 'react-router-dom';
 import DataGrid, { Column, Scrolling, Summary, TotalItem } from "devextreme-react/data-grid"
@@ -114,7 +113,6 @@ const Egresos = () => {
     dispatch(getConceptosCostos());
     dispatch(getModelos());
     dispatch(getVehiculos());
-    dispatch(getClientes());
     dispatch(getFormasDeCobro());
     dispatch(getProveedores());
     locale("es");

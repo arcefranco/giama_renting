@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import styles from './Login.module.css';
 import tick from '../../assets/tick.png';
 import cross from '../../assets/cross.png';
@@ -10,14 +10,21 @@ import { useDispatch, useSelector } from 'react-redux';
 import { ToastContainer, toast } from 'react-toastify';
 import { useNavigate } from 'react-router-dom';
 import { getContratosAVencer } from '../../reducers/Alquileres/alquileresSlice';
+import PreloaderLogin from './PreloaderLogin';
 const Login = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { status, message, isSuccess, isError, roles, isLoading } = useSelector(state => state.loginReducer)
   const [email, setEmail] = useState("");
-  const [isValidEmail, setIsValidEmail] = useState(null);
+  const [isAutofilled, setIsAutofilled] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showPreloader, setShowPreloader] = useState(true);
+  const emailRef = useRef(null);
+  const passwordRef = useRef(null);
+
+  const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const canSubmit = isValidEmail || isAutofilled;
   useEffect(() => {
 
     if (isError && message) {
@@ -59,37 +66,55 @@ const Login = () => {
     }
   }, [isSuccess, status, navigate]);
 
-  const validateEmail = (value) => {
+  const handleEmailChange = (value) => {
     setEmail(value);
+    if (!value) {
+      setIsAutofilled(false);
+    }
+  };
+
+  const handleAutoFill = (e) => {
+    if (e.animationName.includes("onAutoFillStart")) {
+      setIsAutofilled(true);
+    }
   };
 
   const togglePasswordVisibility = () => {
     setShowPassword(!showPassword);
   };
   const handleSubmit = (e) => {
-    e.preventDefault()
+    e.preventDefault();
+    const currentEmail = (email || emailRef.current?.value || "").trim();
+    const currentPassword = password || passwordRef.current?.value || "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(currentEmail)) {
+      return;
+    }
     dispatch(logIn({
-      email: email,
-      password: password
-    }))
-  }
+      email: currentEmail,
+      password: currentPassword
+    }));
+  };
   return (
     <div className={styles.container}>
+      {showPreloader && <PreloaderLogin onComplete={() => setShowPreloader(false)} />}
       <ToastContainer />
       <div className={`${styles.elipse} ${styles.elipseSuperiorIzquierda}`}></div>
       <div className={`${styles.elipse} ${styles.elipseInferiorDerecha}`}></div>
       <h1 className={styles.title}></h1>
-      <form className={styles.loginForm}>
+      <form className={styles.loginForm} onSubmit={handleSubmit}>
         <div className={styles.formHeader}>Iniciar sesión</div>
         <div className={styles.formContent}>
           <div className={styles.inputWrapper}>
             <input
+              ref={emailRef}
               className={styles.input}
-              type="text"
+              type="email"
+              name="email"
+              autoComplete="username"
               placeholder="Correo electrónico"
               value={email}
-              onChange={(e) => validateEmail(e.target.value)}
-              onBlur={() => setIsValidEmail(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))}
+              onChange={(e) => handleEmailChange(e.target.value)}
+              onAnimationStart={handleAutoFill}
             />
             {email && (
               <img
@@ -101,8 +126,11 @@ const Login = () => {
           </div>
           <div className={styles.inputWrapper}>
             <input
+              ref={passwordRef}
               className={styles.input}
               type={showPassword ? "text" : "password"}
+              name="password"
+              autoComplete="current-password"
               placeholder="Contraseña"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -117,11 +145,11 @@ const Login = () => {
           <a className={styles.a} href="/recovery">¿Olvidaste tu contraseña?</a>
           {
             isLoading ? (
-              <button className={styles.buttonLoading} disabled><div className={styles.loading}><div className={styles.spinner}></div></div></button>
-            ) : isValidEmail ? (
-              <button className={styles.button} onClick={handleSubmit}>Ingresar</button>
+              <button type="submit" className={styles.buttonLoading} disabled><div className={styles.loading}><div className={styles.spinner}></div></div></button>
+            ) : canSubmit ? (
+              <button type="submit" className={styles.button}>Ingresar</button>
             ) : (
-              <button className={styles.buttonDisabled} disabled>Ingresar</button>
+              <button type="button" className={styles.buttonDisabled} disabled>Ingresar</button>
             )
           }
 
