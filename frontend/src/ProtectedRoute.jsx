@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import axios from "axios";
+import AuthLoader from "./components/AuthLoader/AuthLoader";
 
 const ProtectedRoute = () => {
   const [isAuth, setIsAuth] = useState(null);
@@ -23,7 +24,7 @@ const ProtectedRoute = () => {
       });
   }, []);
 
-  if (isAuth === null) return <p>Cargando...</p>;
+  if (isAuth === null) return <AuthLoader />;
 
   return <Outlet />;
 };

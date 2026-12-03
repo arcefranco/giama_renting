@@ -1,0 +1,76 @@
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes dash {
+  0% {
+    stroke-dasharray: 1, 150;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 90, 150;
+    stroke-dashoffset: -35;
+  }
+  100% {
+    stroke-dasharray: 90, 150;
+    stroke-dashoffset: -124;
+  }
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  background: #fafafa;
+  user-select: none;
+}
+
+.container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.spinner {
+  width: 36px;
+  height: 36px;
+  animation: spin 1.6s linear infinite;
+}
+
+.track {
+  fill: none;
+  stroke: rgba(128, 0, 32, 0.14);
+  stroke-width: 3;
+}
+
+.arc {
+  fill: none;
+  stroke: #800020;
+  stroke-width: 3;
+  stroke-linecap: round;
+  animation: dash 1.3s ease-in-out infinite;
+}
+
+.label {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner,
+  .arc {
+    animation: none;
+  }
+
+  .arc {
+    stroke-dasharray: 90, 150;
+  }
+}
