@@ -13,6 +13,7 @@ import aprobadoIcon from "../../assets/aprobado.png"
 import { ToastContainer } from 'react-toastify';
 import { useToastFeedback } from '../../customHooks/useToastFeedback.jsx';
 import { reset } from '../../reducers/Costos/costosSlice.js';
+import ReportHeader from '../ReportHeader/ReportHeader';
 const ReporteClientes = () => {
   const dispatch = useDispatch();
   useEffect(() => {
@@ -162,10 +163,11 @@ const ReporteClientes = () => {
           <span className={styles.loadingText}>Cargando clientes...</span>
         </div>
       )}
-      <h2>Reporte de clientes ingresados</h2>
-      <button onClick={handleActualizar} className={styles.refreshButton}>
-        🔄 Actualizar reporte
-      </button>
+      <ReportHeader
+        title="Reporte de clientes ingresados"
+        onRefresh={handleActualizar}
+        isLoading={isLoading}
+      />
       <DataGrid
         className={styles.dataGrid}
         dataSource={clientes || []}

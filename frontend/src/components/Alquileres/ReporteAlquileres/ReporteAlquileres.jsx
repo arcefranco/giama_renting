@@ -20,6 +20,7 @@ import { exportDataGrid } from 'devextreme/excel_exporter';
 import { getVehiculoExportValue, getClienteExportValue, getFechaExportValue } from '../../../helpers/exportValueDataGrid.js';
 import { anulacionFactura, getEstadoDeuda, reset as resetCtaCte } from "../../../reducers/PagosClientes/pagosClientesSlice.js"
 import Swal from 'sweetalert2'
+import ReportHeader from '../../ReportHeader/ReportHeader';
 const ReporteAlquileres = () => {
   const dispatch = useDispatch()
 
@@ -267,7 +268,11 @@ const ReporteAlquileres = () => {
           <span className={styles.loadingText}>Cargando alquileres...</span>
         </div>
       )}
-      <h2>Listado de alquileres</h2>
+      <ReportHeader
+        title="Listado de alquileres"
+        onRefresh={handleActualizar}
+        isLoading={isLoading}
+      />
       <div className={styles.filter}>
         <div style={{
           display: "grid",
@@ -285,9 +290,6 @@ const ReporteAlquileres = () => {
         </div>
         <button className={styles.searchButton} onClick={handleSubmit}>Buscar</button>
       </div>
-      <button onClick={handleActualizar} className={styles.refreshButton}>
-        🔄 Actualizar reporte
-      </button>
       <DataGrid
         className={styles.dataGrid}
         dataSource={alquileresConDatos || []}

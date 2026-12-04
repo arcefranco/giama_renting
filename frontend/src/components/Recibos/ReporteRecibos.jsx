@@ -18,6 +18,7 @@ import { Workbook } from 'devextreme-exceljs-fork';
 import { saveAs } from 'file-saver-es';
 import { exportDataGrid } from 'devextreme/excel_exporter';
 import Swal from 'sweetalert2';
+import ReportHeader from '../ReportHeader/ReportHeader';
 
 const ReporteRecibos = () => {
     const dispatch = useDispatch()
@@ -281,7 +282,11 @@ const ReporteRecibos = () => {
                     <span className={styles.loadingText}>Cargando recibos...</span>
                 </div>
             )}
-            <h2>Listado de recibos</h2>
+            <ReportHeader
+                title="Listado de recibos"
+                onRefresh={handleActualizar}
+                isLoading={isLoading}
+            />
             {/*<div className={styles.filter}>
     <div style={{display: "grid",
     gridTemplateColumns: "1fr 1fr",
@@ -297,9 +302,6 @@ const ReporteRecibos = () => {
     </div>
       <button className={styles.searchButton} onClick={handleSubmit}>Buscar</button>
             </div> */}
-            <button onClick={handleActualizar} className={styles.refreshButton}>
-                🔄 Actualizar reporte
-            </button>
             <DataGrid
                 className={styles.dataGrid}
                 dataSource={recibos || []}
