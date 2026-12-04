@@ -17,6 +17,16 @@ import siniestrosRouter from "./src/routes/siniestrosRoutes.js";
 import contratoDigitalRouter from "./src/routes/contratoDigitalRoutes.js";
 
 dotenv.config();
+
+const isDev = process.env.NODE_ENV === "development";
+if (!isDev) {
+  const noop = () => {};
+  console.log = noop;
+  console.info = noop;
+  console.debug = noop;
+  console.warn = noop;
+}
+
 const app = express();
 const allowedOrigins = [
   process.env.HOST,
@@ -38,7 +48,7 @@ app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true }));
 app.listen(process.env.PORT, (error) => {
   if (!error) console.log("Escuchando en puerto: " + process.env.PORT);
-  else console.log("Ocurrió un error: ", error);
+  else console.error("Ocurrió un error: ", error);
 });
 app.get("/", (req, res) => {
   return res.send("API giama_renting");

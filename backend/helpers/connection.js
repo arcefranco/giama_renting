@@ -2,6 +2,8 @@ import { Sequelize } from "sequelize";
 import dotenv from "dotenv";
 dotenv.config();
 
+const isDev = process.env.NODE_ENV === "development";
+
 export const giama_renting = new Sequelize(
   process.env.DB_NAME,
   process.env.DB_USERNAME,
@@ -13,7 +15,7 @@ export const giama_renting = new Sequelize(
     dialectOptions: {
       multipleStatements: true,
     },
-    logging: console.log,
+    logging: isDev ? console.log : false,
     pool: {
       max: 15,
       min: 2,
@@ -34,7 +36,7 @@ export const pa7_giama_renting = new Sequelize(
     dialectOptions: {
       multipleStatements: true,
     },
-    logging: console.log,
+    logging: isDev ? console.log : false,
     pool: {
       max: 15,
       min: 2,
