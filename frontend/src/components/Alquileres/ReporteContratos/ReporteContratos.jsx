@@ -23,6 +23,7 @@ import { hasAdminAccess } from '../../../helpers/hasAdminAccess.js'
 
 
 import MovimientosUnidadModal from '../ContratoAlquiler/MovimientosUnidadModal';
+import ReportHeader from '../../ReportHeader/ReportHeader';
 import DetalleRemitoModal from '../../Vehiculos/Remitos/DetalleRemitoModal.jsx';
 import FacturacionMasivaModal from './FacturacionMasivaModal.jsx';
 import ValoresModelosModal from './ValoresModelosModal.jsx';
@@ -339,7 +340,7 @@ const ReporteContratos = () => {
             cursor: 'pointer', fontWeight: 'bold'
           }}
         >
-          🔄 Renovar Flota
+          <i className="fa-solid fa-rotate" style={{ marginRight: '6px' }} aria-hidden="true"></i>Renovar Flota
         </button>
       );
     }
@@ -465,7 +466,7 @@ const ReporteContratos = () => {
             background: '#fff', borderRadius: '10px', padding: '2rem',
             minWidth: '340px', maxWidth: '400px', boxShadow: '0 8px 32px rgba(0,0,0,0.25)'
           }}>
-            <h3 style={{ marginBottom: '1.2rem', color: '#1a1a2e' }}>🔄 Renovar Flota Empresarial</h3>
+            <h3 style={{ marginBottom: '1.2rem', color: '#1a1a2e' }}><i className="fa-solid fa-rotate" style={{ marginRight: '8px' }} aria-hidden="true"></i>Renovar Flota Empresarial</h3>
 
             {/* Listado de autos de la flota */}
             {modalFlota.vehiculos_flota?.length > 0 && (
@@ -580,17 +581,11 @@ const ReporteContratos = () => {
           <span className={styles.loadingText}>Cargando contratos...</span>
         </div>
       )}
-      <h2 style={{ marginTop: '20px', marginBottom: '10px' }}>Listado de contratos</h2>
-
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '15px', alignItems: 'center', marginBottom: '15px' }}>
-        <button
-          onClick={handleActualizar}
-          className={styles.refreshButton}
-          style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
-        >
-          <i className="fa-solid fa-rotate" style={{ fontSize: '14px' }}></i> Actualizar reporte
-        </button>
-
+      <ReportHeader
+        title="Listado de contratos"
+        onRefresh={handleActualizar}
+        isLoading={isLoadingContratos}
+      >
         {userRoles.includes("2") && (
           <button
             onClick={() => setModalValoresModelos(true)}
@@ -601,7 +596,8 @@ const ReporteContratos = () => {
               border: 'none',
               display: 'flex',
               alignItems: 'center',
-              gap: '8px'
+              gap: '8px',
+              marginBottom: 0
             }}
           >
             <i className="fa-solid fa-tags" style={{ fontSize: '14px' }}></i> Valores por Modelo
@@ -618,13 +614,14 @@ const ReporteContratos = () => {
               border: 'none',
               display: 'flex',
               alignItems: 'center',
-              gap: '8px'
+              gap: '8px',
+              marginBottom: 0
             }}
           >
             <i className="fa-solid fa-file-invoice-dollar" style={{ fontSize: '15px' }}></i> Facturación Masiva
           </button>
         )}
-      </div>
+      </ReportHeader>
       <div className={styles.inputContainer} style={{ alignItems: "self-end" }}>
         <span>Vigentes</span>
         <input type="checkbox" name='vigentes' value={form["vigentes"]}
@@ -693,93 +690,97 @@ const ReporteContratos = () => {
       </DataGrid>
 
 
-      {modalCambioVehiculo.visible && (
+      {
+    modalCambioVehiculo.visible && (
+      <div style={{
+        position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh',
+        backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 9999
+      }}>
         <div style={{
-          position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh',
-          backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 9999
+          background: 'white', padding: '2rem', borderRadius: '8px',
+          width: '400px', maxWidth: '90%', boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
         }}>
-          <div style={{
-            background: 'white', padding: '2rem', borderRadius: '8px',
-            width: '400px', maxWidth: '90%', boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
-          }}>
-            <h3 style={{ marginTop: 0, marginBottom: '1.5rem', fontSize: '18px', color: '#333' }}>
-              Cambiar Vehículo del Contrato
-            </h3>
+          <h3 style={{ marginTop: 0, marginBottom: '1.5rem', fontSize: '18px', color: '#333' }}>
+            Cambiar Vehículo del Contrato
+          </h3>
 
-            <div style={{ marginBottom: '1.5rem' }}>
-              <label style={{ display: 'block', fontSize: '12px', marginBottom: '8px', color: '#555' }}>
-                Seleccione el nuevo vehículo a entregar:
-              </label>
-              <Select
-                options={opcionesVehiculosLibres}
-                value={opcionesVehiculosLibres.find(opt => opt.value === modalCambioVehiculo.id_vehiculo_nuevo) || null}
-                onChange={(opt) => setModalCambioVehiculo(p => ({ ...p, id_vehiculo_nuevo: opt?.value }))}
-                placeholder="Buscar vehículo libre..."
-                filterOption={(option, inputValue) => option.data.searchKey.includes(inputValue.toLowerCase())}
-              />
-            </div>
+          <div style={{ marginBottom: '1.5rem' }}>
+            <label style={{ display: 'block', fontSize: '12px', marginBottom: '8px', color: '#555' }}>
+              Seleccione el nuevo vehículo a entregar:
+            </label>
+            <Select
+              options={opcionesVehiculosLibres}
+              value={opcionesVehiculosLibres.find(opt => opt.value === modalCambioVehiculo.id_vehiculo_nuevo) || null}
+              onChange={(opt) => setModalCambioVehiculo(p => ({ ...p, id_vehiculo_nuevo: opt?.value }))}
+              placeholder="Buscar vehículo libre..."
+              filterOption={(option, inputValue) => option.data.searchKey.includes(inputValue.toLowerCase())}
+            />
+          </div>
 
-            <div style={{ display: 'flex', gap: '1rem', justifyContent: 'flex-end' }}>
-              <button
-                onClick={() => setModalCambioVehiculo({ visible: false, id_contrato: null, id_vehiculo_actual: null, id_vehiculo_nuevo: null })}
-                style={{
-                  padding: '8px 18px', borderRadius: '6px', border: '1px solid #ccc',
-                  background: '#f5f5f5', cursor: 'pointer', fontSize: '13px'
-                }}
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={handleConfirmarCambioVehiculo}
-                style={{
-                  padding: '8px 18px', borderRadius: '6px', border: 'none',
-                  background: '#800020', color: 'white', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold'
-                }}
-              >
-                Confirmar Cambio
-              </button>
-            </div>
+          <div style={{ display: 'flex', gap: '1rem', justifyContent: 'flex-end' }}>
+            <button
+              onClick={() => setModalCambioVehiculo({ visible: false, id_contrato: null, id_vehiculo_actual: null, id_vehiculo_nuevo: null })}
+              style={{
+                padding: '8px 18px', borderRadius: '6px', border: '1px solid #ccc',
+                background: '#f5f5f5', cursor: 'pointer', fontSize: '13px'
+              }}
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={handleConfirmarCambioVehiculo}
+              style={{
+                padding: '8px 18px', borderRadius: '6px', border: 'none',
+                background: '#800020', color: 'white', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold'
+              }}
+            >
+              Confirmar Cambio
+            </button>
           </div>
         </div>
-      )}
+      </div>
+    )
+  }
 
-      <MovimientosUnidadModal
-        isOpen={modalMovimientos.visible}
-        idContrato={modalMovimientos.id_contrato}
-        contratoInfo={modalMovimientos.contratoInfo}
-        onClose={() => setModalMovimientos({ visible: false, id_contrato: null, contratoInfo: '' })}
-        onMovimientoRegistrado={({ id_remito, numero_remito }) => {
-          setModalMovimientos({ visible: false, id_contrato: null, contratoInfo: '' });
-          handleActualizar();
-          if (id_remito) {
-            Swal.fire({
-              title: "¡Movimiento y Remito Registrados!",
-              text: numero_remito
-                ? `Se generó el Remito N° ${numero_remito}. ¿Desea ver e imprimir el remito ahora?`
-                : "Movimiento registrado con éxito. ¿Desea ver el remito?",
-              icon: "success",
-              showCancelButton: true,
-              confirmButtonText: "Imprimir Remito",
-              cancelButtonText: "Cerrar",
-              confirmButtonColor: "#800020",
-              cancelButtonColor: "#64748b",
-            }).then((result) => {
-              if (result.isConfirmed) {
-                setRemitoParaImprimir(id_remito);
-              }
-            });
+  <MovimientosUnidadModal
+    isOpen={modalMovimientos.visible}
+    idContrato={modalMovimientos.id_contrato}
+    contratoInfo={modalMovimientos.contratoInfo}
+    onClose={() => setModalMovimientos({ visible: false, id_contrato: null, contratoInfo: '' })}
+    onMovimientoRegistrado={({ id_remito, numero_remito }) => {
+      setModalMovimientos({ visible: false, id_contrato: null, contratoInfo: '' });
+      handleActualizar();
+      if (id_remito) {
+        Swal.fire({
+          title: "¡Movimiento y Remito Registrados!",
+          text: numero_remito
+            ? `Se generó el Remito N° ${numero_remito}. ¿Desea ver e imprimir el remito ahora?`
+            : "Movimiento registrado con éxito. ¿Desea ver el remito?",
+          icon: "success",
+          showCancelButton: true,
+          confirmButtonText: "Imprimir Remito",
+          cancelButtonText: "Cerrar",
+          confirmButtonColor: "#800020",
+          cancelButtonColor: "#64748b",
+        }).then((result) => {
+          if (result.isConfirmed) {
+            setRemitoParaImprimir(id_remito);
           }
-        }}
-      />
+        });
+      }
+    }}
+  />
 
-      {remitoParaImprimir && (
-        <DetalleRemitoModal
-          isOpen={!!remitoParaImprimir}
-          idRemito={remitoParaImprimir}
-          onClose={() => setRemitoParaImprimir(null)}
-        />
-      )}
-    </div>
+  {
+    remitoParaImprimir && (
+      <DetalleRemitoModal
+        isOpen={!!remitoParaImprimir}
+        idRemito={remitoParaImprimir}
+        onClose={() => setRemitoParaImprimir(null)}
+      />
+    )
+  }
+    </div >
   )
 }
 

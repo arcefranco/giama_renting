@@ -11,6 +11,7 @@ import { useToastFeedback } from '../../customHooks/useToastFeedback.jsx';
 import { reset, getRecibosByFormaCobro } from '../../reducers/Recibos/recibosSlice.js'
 import { getFormasDeCobro } from '../../reducers/Generales/generalesSlice.js';
 import styles from "./ReporteRecibos.module.css"
+import ReportHeader from '../ReportHeader/ReportHeader';
 
 const RecibosFormaCobro = () => {
     const dispatch = useDispatch()
@@ -44,7 +45,9 @@ const RecibosFormaCobro = () => {
         resetAction: reset,
     })
     const handleActualizar = () => {
-        dispatch(getRecibos())
+        if (form.id_forma_cobro) {
+            dispatch(getRecibosByFormaCobro(form))
+        }
     }
     const renderFecha = (data) => {
         if (data.value) {
@@ -101,7 +104,12 @@ const RecibosFormaCobro = () => {
                     <span className={styles.loadingText}>Cargando recibos...</span>
                 </div>
             )}
-            <h2>Listado de recibos por forma de cobro</h2>
+            <ReportHeader
+                title="Listado de recibos por forma de cobro"
+                onRefresh={handleActualizar}
+                isLoading={isLoading}
+                refreshDisabled={!form.id_forma_cobro}
+            />
             <div className={styles.filter}>
                 <div style={{
                     display: "grid",
@@ -123,9 +131,6 @@ const RecibosFormaCobro = () => {
                     </div>
                 </div>
             </div>
-            <button onClick={handleActualizar} className={styles.refreshButton}>
-                🔄 Actualizar reporte
-            </button>
             <DataGrid
                 className={styles.dataGrid}
                 dataSource={recibos_forma_cobro || []}

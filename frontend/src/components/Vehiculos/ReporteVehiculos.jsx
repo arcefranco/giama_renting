@@ -14,6 +14,7 @@ import { renderEstadoVehiculo } from '../../utils/renderEstadoVehiculo';
 import { useToastFeedback } from '../../customHooks/useToastFeedback';
 import { ToastContainer } from 'react-toastify';
 import ObservacionesModal from './ObservacionesModal/ObservacionesModal';
+import ReportHeader from '../ReportHeader/ReportHeader';
 
 const ReporteVehiculos = () => {
   const dispatch = useDispatch();
@@ -211,13 +212,11 @@ const ReporteVehiculos = () => {
           <span className={styles.loadingText}>Cargando vehículos...</span>
         </div>
       )}
-      <h2>Reporte de vehículos ingresados</h2>
-      <div style={{ display: 'flex', gap: '10px', marginBottom: '10px' }}>
-        <button onClick={handleActualizar} className={styles.refreshButton}>
-          🔄 Actualizar reporte
-        </button>
-
-      </div>
+      <ReportHeader
+        title="Reporte de vehículos ingresados"
+        onRefresh={handleActualizar}
+        isLoading={isLoading}
+      />
       <DataGrid
         className={styles.dataGrid}
         style={{ fontFamily: "IBM", fontSize: "12px" }}
