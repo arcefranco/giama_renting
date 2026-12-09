@@ -19,6 +19,7 @@ import { saveAs } from 'file-saver-es';
 import { exportDataGrid } from 'devextreme/excel_exporter';
 import Swal from 'sweetalert2';
 import ReportHeader from '../ReportHeader/ReportHeader';
+import TableActionButton from '../TableActionButton/TableActionButton';
 
 const ReporteRecibos = () => {
     const dispatch = useDispatch()
@@ -133,18 +134,14 @@ const ReporteRecibos = () => {
     const renderImprimirRecibo = (data) => {
         const row = data.value
         return (
-            <button
-                style={{
-                    color: "#175fbb", fontSize: "11px",
-                    textDecoration: 'underline', background: 'none', border: 'none',
-                    cursor: "pointer"
-                }}
+            <TableActionButton
+                variant="neutral"
                 onClick={() => {
                     dispatch(getReciboByIdSlice({ id: row }))
                 }}
             >
                 Imprimir
-            </button>
+            </TableActionButton>
         )
 
     }
@@ -154,26 +151,16 @@ const ReporteRecibos = () => {
 
         return (
             recibo?.anulado == 1 ?
-                <button
-                    style={{
-                        color: "#888888ff", fontSize: "11px",
-                        textDecoration: 'underline', background: 'none', border: 'none',
-
-                    }}
-                >
+                <TableActionButton variant="danger" disabled>
                     Anular
-                </button>
+                </TableActionButton>
                 :
-                <button
-                    style={{
-                        color: "#175fbb", fontSize: "11px",
-                        textDecoration: 'underline', background: 'none', border: 'none',
-                        cursor: "pointer"
-                    }}
+                <TableActionButton
+                    variant="danger"
                     onClick={() => swalAnulacion(row)}
                 >
                     Anular
-                </button>
+                </TableActionButton>
         )
 
     }
