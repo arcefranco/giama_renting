@@ -18,6 +18,7 @@ import { getReciboByIdSlice, reset as resetRecibos } from '../../reducers/Recibo
 import Swal from 'sweetalert2';
 import { saveAs } from "file-saver-es";
 import axios from 'axios';
+import TableActionButton from '../TableActionButton/TableActionButton';
 
 export const PagosClientes = () => {
     const { id } = useParams();
@@ -435,22 +436,19 @@ export const PagosClientes = () => {
         // Fila ya anulada → mostrar botón "Ver motivo"
         if (row.anulado) {
             return (
-                <button
+                <TableActionButton
+                    variant="danger"
                     onClick={() => handleVerMotivo(row.tipo, row.id_registro)}
-                    style={{
-                        color: '#b71c1c', fontSize: "11px",
-                        textDecoration: 'underline', background: 'none', border: 'none',
-                        cursor: 'pointer', fontStyle: 'italic'
-                    }}
                 >
                     Ver motivo de anulación
-                </button>
+                </TableActionButton>
             )
         }
 
         if (isDeposito && row.debe > 0 && saldoGarantia > 0) {
             return (
-                <button
+                <TableActionButton
+                    variant="success"
                     onClick={() => {
                         setFormDevolucion(prev => ({
                             ...prev,
@@ -459,58 +457,41 @@ export const PagosClientes = () => {
                         }))
                         setIsModalDevolucionOpen(true)
                     }}
-                    style={{
-                        color: '#2e7d32', fontSize: "11px", fontWeight: "bold",
-                        textDecoration: 'underline', background: 'none', border: 'none',
-                        cursor: 'pointer'
-                    }}
                 >
                     Devolver
-                </button>
+                </TableActionButton>
             )
         }
 
         if (userRoles.includes("1") || userRoles.includes("2")) {
             if (row.tipo == 5) {
                 return (
-                    <button
+                    <TableActionButton
+                        variant="danger"
                         onClick={() => handleAnulacionDevolucionGarantia(row.id_registro)}
-                        style={{
-                            color: '#1976d2', fontSize: "11px",
-                            textDecoration: 'underline', background: 'none', border: 'none',
-                            cursor: 'pointer'
-                        }}
                     >
                         Anular
-                    </button>
+                    </TableActionButton>
                 );
             }
             if (row.tipo == 4) {
                 return (
-                    <button
+                    <TableActionButton
+                        variant="danger"
                         onClick={() => handleAnulacionRecibo(row.nro_comprobante)}
-                        style={{
-                            color: '#1976d2', fontSize: "11px",
-                            textDecoration: 'underline', background: 'none', border: 'none',
-                            cursor: 'pointer'
-                        }}
                     >
                         Anular
-                    </button>
+                    </TableActionButton>
                 );
             }
             else {
                 return (
-                    <button
+                    <TableActionButton
+                        variant="danger"
                         onClick={() => handleEstadoDeuda(row.id_registro, row.tipo)}
-                        style={{
-                            color: '#1976d2', fontSize: "11px",
-                            textDecoration: 'underline', background: 'none', border: 'none',
-                            cursor: 'pointer'
-                        }}
                     >
                         Anular
-                    </button>
+                    </TableActionButton>
                 );
             }
         }
