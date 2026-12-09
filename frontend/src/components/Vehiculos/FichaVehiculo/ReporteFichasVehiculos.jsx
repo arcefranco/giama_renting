@@ -9,6 +9,7 @@ import { ToastContainer } from 'react-toastify';
 import 'devextreme/dist/css/dx.carmine.css';
 import { formatearFecha } from '../../../helpers/formatearFecha';
 import { useToastFeedback } from '../../../customHooks/useToastFeedback';
+import TableActionButton from '../../TableActionButton/TableActionButton';
 
 const ReporteFichasVehiculos = () => {
   const dispatch = useDispatch()
@@ -90,38 +91,22 @@ const ReporteFichasVehiculos = () => {
 
 
   const renderDominio = (data) => {
+    const label = data.data?.dominio || data.data?.dominio_provisorio;
+    if (!label) return <span>SIN DOMINIO</span>;
+
     return (
-      data.data?.dominio ?
-        <button
-          onClick={() => {
-            if (!form["anio"] && !form["mes"]) {
-              window.open(`${import.meta.env.VITE_BASENAME}vehiculos/ficha/${data.data.vehiculo}`, '_blank')
-            } else {
-              window.open(`${import.meta.env.VITE_BASENAME}vehiculos/ficha/${data.data.vehiculo}/${form["anio"]}/${form["mes"]}`, '_blank')
-            }
+      <TableActionButton
+        variant="primary"
+        onClick={() => {
+          if (!form["anio"] && !form["mes"]) {
+            window.open(`${import.meta.env.VITE_BASENAME}vehiculos/ficha/${data.data.vehiculo}`, '_blank');
+          } else {
+            window.open(`${import.meta.env.VITE_BASENAME}vehiculos/ficha/${data.data.vehiculo}/${form["anio"]}/${form["mes"]}`, '_blank');
           }
-          }
-          style={{ color: '#1976d2', fontSize: "11px", textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer' }}
-        >
-          {data.data.dominio}
-        </button>
-        :
-        data.data?.dominio_provisorio ?
-          <button
-            onClick={() => {
-              if (!form["anio"] && !form["mes"]) {
-                window.open(`${import.meta.env.VITE_BASENAME}vehiculos/ficha/${data.data.vehiculo}`, '_blank')
-              } else {
-                window.open(`${import.meta.env.VITE_BASENAME}vehiculos/ficha/${data.data.vehiculo}/${form["anio"]}/${form["mes"]}`, '_blank')
-              }
-            }
-            }
-            style={{ color: '#1976d2', fontSize: "11px", textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer' }}
-          >
-            {data.data.dominio_provisorio}
-          </button>
-          :
-          <span>SIN DOMINIO</span>
+        }}
+      >
+        {label}
+      </TableActionButton>
     );
   };
   return (

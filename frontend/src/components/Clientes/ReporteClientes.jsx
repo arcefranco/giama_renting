@@ -14,6 +14,7 @@ import { ToastContainer } from 'react-toastify';
 import { useToastFeedback } from '../../customHooks/useToastFeedback.jsx';
 import { reset } from '../../reducers/Costos/costosSlice.js';
 import ReportHeader from '../ReportHeader/ReportHeader';
+import TableActionButton from '../TableActionButton/TableActionButton';
 const ReporteClientes = () => {
   const dispatch = useDispatch();
   useEffect(() => {
@@ -93,43 +94,43 @@ const ReporteClientes = () => {
   const renderCtaCteCell = (data) => {
     if (!userRoles.includes("1") && !userRoles.includes("2")) return null;
     return (
-      <button
+      <TableActionButton
+        variant="brand"
         onClick={() => window.open(`${import.meta.env.VITE_BASENAME}pagosClientes/${data.data.id}`, '_blank')}
-        style={{ color: '#1976d2', textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer' }}
       >
         Ver Cta Cte
-      </button>
+      </TableActionButton>
     );
   };
   const renderImagenesCell = (data) => {
     return (
-      <button
+      <TableActionButton
+        variant="neutral"
         onClick={() => window.open(`${import.meta.env.VITE_BASENAME}clientes/imagenes/${data.data.id}`, '_blank')}
-        style={{ color: '#1976d2', textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer' }}
       >
         Ver imágenes
-      </button>
+      </TableActionButton>
     );
   };
   const renderModificarCell = (data) => {
     if (!userRoles.includes("1") && !userRoles.includes("3")) return null;
     return (
-      <button
+      <TableActionButton
+        variant="primary"
         onClick={() => window.open(`${import.meta.env.VITE_BASENAME}clientes/actualizar/${data.data.id}`, '_blank')}
-        style={{ color: '#1976d2', textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer' }}
       >
         Modificar
-      </button>
+      </TableActionButton>
     );
   };
   const renderImprimirCell = (data) => {
     return (
-      <button
+      <TableActionButton
+        variant="success"
         onClick={() => window.open(`${import.meta.env.VITE_BASENAME}clientes/actualizar/${data.data.id}?imprimir=true`, '_blank')}
-        style={{ color: 'green', textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer' }}
       >
-        🖨️ Imprimir
-      </button>
+        Imprimir
+      </TableActionButton>
     );
   };
   const renderResolucion = ({ data }) => {
