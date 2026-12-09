@@ -15,6 +15,7 @@ import { useToastFeedback } from '../../customHooks/useToastFeedback';
 import { ToastContainer } from 'react-toastify';
 import ObservacionesModal from './ObservacionesModal/ObservacionesModal';
 import ReportHeader from '../ReportHeader/ReportHeader';
+import TableActionButton from '../TableActionButton/TableActionButton';
 
 const ReporteVehiculos = () => {
   const dispatch = useDispatch();
@@ -107,45 +108,45 @@ const ReporteVehiculos = () => {
   };
   const renderImagenesCell = (data) => {
     return (
-      <button
+      <TableActionButton
+        variant="neutral"
         onClick={() => window.open(`${import.meta.env.VITE_BASENAME}vehiculos/imagenes/${data.data.id}`, '_blank')}
-        style={{ color: '#1976d2', fontSize: "11px", textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer' }}
       >
         Archivos
-      </button>
+      </TableActionButton>
     );
   };
   const renderModificarCell = (data) => {
     if (!userRoles.includes("1") && !userRoles.includes("2") && !userRoles.includes("4")) return null;
     return (
-      <button
+      <TableActionButton
+        variant="primary"
         onClick={() => window.open(`${import.meta.env.VITE_BASENAME}vehiculos/actualizar/${data.data.id}`, '_blank')}
-        style={{ color: '#1976d2', fontSize: "11px", textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer' }}
       >
         Modificar
-      </button>
+      </TableActionButton>
     );
   };
   const renderEgresosCell = (data) => {
     if (!userRoles.includes("1") && !userRoles.includes("2")) return null;
     return (
-      <button
+      <TableActionButton
+        variant="brand"
         onClick={() => window.open(`${import.meta.env.VITE_BASENAME}costos/egresos/${data.data.id}`, '_blank')}
-        style={{ color: '#1976d2', fontSize: "11px", textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer' }}
       >
         Egresos
-      </button>
+      </TableActionButton>
     );
   };
   const renderIngresosCell = (data) => {
     if (!userRoles.includes("1") && !userRoles.includes("2")) return null;
     return (
-      <button
+      <TableActionButton
+        variant="brand"
         onClick={() => window.open(`${import.meta.env.VITE_BASENAME}costos/ingresos/${data.data.id}`, '_blank')}
-        style={{ color: '#1976d2', fontSize: "11px", textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer' }}
       >
         Ingresos
-      </button>
+      </TableActionButton>
     );
   };
   const handleOpenObservaciones = (vehiculoData) => {
@@ -154,33 +155,22 @@ const ReporteVehiculos = () => {
   };
   const renderObservacionesCell = (data) => {
     return (
-      <button
+      <TableActionButton
+        variant="neutral"
         onClick={() => handleOpenObservaciones(data.data)}
-        style={{
-          color: '#1976d2',
-          fontSize: '11px',
-          textDecoration: 'underline',
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-          fontWeight: '500',
-        }}
       >
         Observaciones
-      </button>
+      </TableActionButton>
     );
   };
   const renderFichaCell = (data) => {
     return (
-      <button
+      <TableActionButton
+        variant="primary"
         onClick={() => window.open(`${import.meta.env.VITE_BASENAME}vehiculos/ficha/${data.data.id}`, '_blank')}
-        style={{
-          color: '#1976d2', fontSize: "11px",
-          textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer'
-        }}
       >
         Ver ficha
-      </button>
+      </TableActionButton>
     );
   };
   const renderFecha = (data) => {

@@ -8,6 +8,7 @@ import styles from "./../Parametros.module.css"
 import { useToastFeedback } from '../../../customHooks/useToastFeedback.jsx';
 import DataGrid, { Column } from "devextreme-react/data-grid"
 import Swal from 'sweetalert2';
+import TableActionButton from '../../TableActionButton/TableActionButton';
 
 const Sucursales = () => {
   const dispatch = useDispatch()
@@ -57,12 +58,12 @@ const Sucursales = () => {
 
   const renderModificarCell = (data) => {
     return (
-      <button
+      <TableActionButton
+        variant="primary"
         onClick={() => window.open(`${import.meta.env.VITE_BASENAME}parametros/sucursales/${data.data.id}`, '_blank')}
-        style={{ color: '#1976d2', textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer' }}
       >
         Modificar
-      </button>
+      </TableActionButton>
     );
   };
 
