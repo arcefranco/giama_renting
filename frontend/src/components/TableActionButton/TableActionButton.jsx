@@ -24,4 +24,3 @@ const TableActionButton = ({
 };
 
 export default TableActionButton;
-
