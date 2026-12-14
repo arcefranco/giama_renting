@@ -10,8 +10,10 @@ import { getClientes, getClientesById } from '../../reducers/Clientes/clientesSl
 import {
     ctacteCliente as getCtaCteCliente, reset, postPago, anulacionFactura,
     anulacionRecibo, getEstadoDeuda,
-    anulacionDeuda, postDevolucionGarantia, anulacionDevolucionGarantia
+    anulacionDeuda, postDevolucionGarantia, anulacionDevolucionGarantia,
+    anulacionDevolucionSaldo
 } from '../../reducers/PagosClientes/pagosClientesSlice';
+import DevolucionSaldoModal from './DevolucionSaldoModal';
 import { useToastFeedback } from '../../customHooks/useToastFeedback';
 import { getFormasDeCobro } from '../../reducers/Generales/generalesSlice.js'
 import { getReciboByIdSlice, reset as resetRecibos } from '../../reducers/Recibos/recibosSlice.js'
@@ -47,6 +49,7 @@ export const PagosClientes = () => {
         observacion: '',
         id_contrato: ''
     })
+    const [isModalDevolucionSaldoOpen, setIsModalDevolucionSaldoOpen] = useState(false)
     const [verAnulados, setVerAnulados] = useState(false);
     const [errorsInputs, setErrorsInputs] = useState({})
     const dispatch = useDispatch()
@@ -384,6 +387,38 @@ export const PagosClientes = () => {
             }
         })
     }
+    const handleAnulacionDevolucionSaldo = (id_registro) => {
+        Swal.fire({
+            title: '¿Desea anular la devolución de excedente?',
+            text: 'Solo se anulará el movimiento en Renting (no afecta asientos en PA6).',
+            input: 'textarea',
+            inputLabel: 'Motivo de la anulación',
+            inputPlaceholder: 'Ingrese el motivo...',
+            inputAttributes: { 'aria-label': 'Motivo de la anulación' },
+            showCancelButton: true,
+            confirmButtonText: 'Sí, anular',
+            cancelButtonText: 'Cancelar',
+            icon: 'warning',
+            preConfirm: (motivo) => {
+                if (!motivo || !motivo.trim()) {
+                    Swal.showValidationMessage('El motivo es obligatorio')
+                }
+                return motivo
+            },
+            didOpen: () => {
+                document.body.classList.remove('swal2-height-auto');
+            }
+        }).then((result) => {
+            if (result.isConfirmed) {
+                dispatch(reset())
+                dispatch(anulacionDevolucionSaldo({
+                    id_registro, motivo: result.value
+                }))
+            } else if (result.isDismissed) {
+                dispatch(reset())
+            }
+        })
+    }
     const renderFecha = (data) => {
         if (data.value) {
             let fechaSplit = data.value.split("-")
@@ -391,7 +426,7 @@ export const PagosClientes = () => {
         }
 
     }
-    const tipoAnulacionMap = { 1: 'factura', 2: 'deuda', 3: 'factura', 4: 'recibo', 5: 'devolucion_garantia' }
+    const tipoAnulacionMap = { 1: 'factura', 2: 'deuda', 3: 'factura', 4: 'recibo', 5: 'devolucion_garantia', 6: 'devolucion_saldo' }
 
     const handleVerMotivo = async (tipo_num, id_registro) => {
         const tipo = tipoAnulacionMap[tipo_num] || 'deuda'
@@ -471,6 +506,20 @@ export const PagosClientes = () => {
         }
 
         if (userRoles.includes("1") || userRoles.includes("2")) {
+            if (row.tipo == 6) {
+                return (
+                    <button
+                        onClick={() => handleAnulacionDevolucionSaldo(row.id_registro)}
+                        style={{
+                            color: '#1976d2', fontSize: "11px",
+                            textDecoration: 'underline', background: 'none', border: 'none',
+                            cursor: 'pointer'
+                        }}
+                    >
+                        Anular
+                    </button>
+                );
+            }
             if (row.tipo == 5) {
                 return (
                     <button
@@ -565,6 +614,9 @@ export const PagosClientes = () => {
             setIsDevolviendo(false);
         });
     }
+    const openModalDevolucionSaldo = () => {
+        setIsModalDevolucionSaldoOpen(true);
+    };
     const renderImportes = (data) => {
         const value = Number(data.value) || 0;
 
@@ -729,6 +781,16 @@ export const PagosClientes = () => {
                         <span style={{ fontSize: "16px", lineHeight: 1, fontWeight: 400 }}>+</span>
                         Alta de cobro
                     </button>
+                    {(userRoles.includes("1") || userRoles.includes("2")) && Boolean(id || form.id_cliente) && (
+                        <button
+                            onClick={openModalDevolucionSaldo}
+                            className={styles.refreshButton}
+                            style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: 0, height: "38px", boxSizing: "border-box" }}
+                        >
+                            <i className="fa-solid fa-rotate-left" aria-hidden="true" />
+                            Devolución excedente
+                        </button>
+                    )}
                     <button
                         onClick={handleExportarExcel}
                         className={styles.refreshButton}
@@ -762,6 +824,8 @@ export const PagosClientes = () => {
                         } else if (e.data.tipo === 5) {
                             e.rowElement.style.backgroundColor = "#f1f8e9";
                             e.rowElement.style.fontStyle = "italic";
+                        } else if (e.data.tipo === 6) {
+                            e.rowElement.style.backgroundColor = "#fff8e1";
                         }
                     }
                 }}
@@ -1129,6 +1193,21 @@ export const PagosClientes = () => {
                     </div>
                 </div>
             )}
+
+            <DevolucionSaldoModal
+                isOpen={isModalDevolucionSaldoOpen}
+                onClose={() => setIsModalDevolucionSaldoOpen(false)}
+                idCliente={id || form.id_cliente || (cliente?.length > 0 ? cliente[0].id : null)}
+                showClienteSelect={true}
+                clienteDisabled={true}
+                opcionesClientes={opcionesClientes}
+                clienteLabel={
+                    cliente?.length > 0
+                        ? `${cliente[0].nro_documento || ''} ${cliente[0].nombre ? `${cliente[0].nombre} ${cliente[0].apellido || ''}` : cliente[0].razon_social || ''}`.trim()
+                        : ''
+                }
+                username={username}
+            />
         </div>
     )
 }

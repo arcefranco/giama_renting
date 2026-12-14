@@ -49,6 +49,7 @@ import RecibosFormaCobro from "./components/Recibos/RecibosFormaCobro";
 import Prorrateo from "./components/Costos/Prorrateo";
 import PagosClientes from "./components/PagosClientes/PagosClientes"
 import FichaCtaCte from "./components/PagosClientes/FichaCtaCte";
+import Devoluciones from "./components/PagosClientes/Devoluciones";
 import IngresosSeguros from "./components/Costos/IngresosSeguros";
 import Alertas from "./components/Usuarios/Alertas/Alertas";
 import ImportacionesMultas from "./components/Costos/ImportacionesMultas";
@@ -157,6 +158,9 @@ function App() {
           </Route>
           <Route element={<PrivateRoute allowedRoles={["2"]} />}>
             <Route path='/costos/ingresos_seguros' element={<IngresosSeguros />} />
+          </Route>
+          <Route element={<PrivateRoute allowedRoles={["2"]} />}>
+            <Route path='/costos/devoluciones' element={<Devoluciones />} />
           </Route>
           <Route element={<PrivateRoute allowedRoles={["2"]} />}>
             <Route path='/alquileres/contrato' element={<ContratoAlquiler />} />
