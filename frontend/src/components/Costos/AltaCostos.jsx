@@ -14,6 +14,7 @@ import 'devextreme/dist/css/dx.carmine.css';
 import Swal from 'sweetalert2';
 import { useToastFeedback } from '../../customHooks/useToastFeedback.jsx';
 import Select from 'react-select';
+import TableActionButton from '../TableActionButton/TableActionButton';
 
 const AltaCostos = () => {
   const dispatch = useDispatch()
@@ -128,12 +129,12 @@ const AltaCostos = () => {
   };
   const renderModificarCell = (data) => {
     return (
-      <button
+      <TableActionButton
+        variant="primary"
         onClick={() => window.open(`${import.meta.env.VITE_BASENAME}costos/conceptos/${data.data.id}`, '_blank')}
-        style={{ color: '#1976d2', textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer' }}
       >
         Modificar
-      </button>
+      </TableActionButton>
     );
   };
 
@@ -166,12 +167,12 @@ const AltaCostos = () => {
   };
   const renderEliminarCell = (data) => {
     return (
-      <button
+      <TableActionButton
+        variant="danger"
         onClick={() => handleDeleteClick(data.data.id)}
-        style={{ color: '#1976d2', textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer' }}
       >
         Eliminar
-      </button>
+      </TableActionButton>
     );
   };
 

@@ -6,6 +6,7 @@ import { ClipLoader } from "react-spinners";
 import styles from "./../Parametros.module.css"
 import { useToastFeedback } from '../../../customHooks/useToastFeedback.jsx';
 import DataGrid, { Column } from "devextreme-react/data-grid"
+import TableActionButton from '../../TableActionButton/TableActionButton';
 
 
 const Modelos = () => {
@@ -71,12 +72,12 @@ const Modelos = () => {
   }
   const renderModificarCell = (data) => {
     return (
-      <button
+      <TableActionButton
+        variant="primary"
         onClick={() => window.open(`${import.meta.env.VITE_BASENAME}parametros/modelos/${data.data.id_modelo}`, '_blank')}
-        style={{ color: '#1976d2', textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer' }}
       >
         Modificar
-      </button>
+      </TableActionButton>
     );
   };
 
