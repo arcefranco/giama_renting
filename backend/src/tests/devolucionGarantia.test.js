@@ -360,7 +360,7 @@ describe("Devolución de Garantía (Informativo) — Suite QA Giama Renting", ()
         "La query debe excluir explícitamente m.tipo = 5 del cálculo de @saldo"
       );
       assert.match(capturedSql, /FROM devoluciones_garantia dg/, "Debe incluir el UNION ALL de devoluciones_garantia");
-      assert.equal(capturedReplacements.length, 6, "Debe pasar exactamente 6 placeholders id_cliente");
+      assert.equal(capturedReplacements.length, 7, "Debe pasar exactamente 7 placeholders id_cliente");
       assert.equal(resSinAnulados.body.length, 2, "Sin ver_anulados debe ocultar las filas anuladas");
       assert.equal(resSinAnulados.body[resSinAnulados.body.length - 1].saldo, 0);
 
