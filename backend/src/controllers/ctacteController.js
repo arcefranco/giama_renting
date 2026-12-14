@@ -711,12 +711,31 @@ FROM (
     LEFT JOIN vehiculos v ON v.id = dg.id_vehiculo
     WHERE dg.id_cliente = ?
 
+    UNION ALL
+
+    /* DEVOLUCIONES DE SALDO A FAVOR / EXCEDENTE (SIN IMPACTO EN PA6 - ENTRA AL DEBE) */
+    SELECT
+        ds.fecha AS fecha,
+        CONCAT(
+            IF(ds.anulado = 1, _utf8mb4'Anulación - ', _utf8mb4''),
+            _utf8mb4'Devolución excedente'
+        ) AS concepto,
+        IF(ds.nro_op_pa6 IS NOT NULL AND ds.nro_op_pa6 <> '', CONCAT(_utf8mb4'Orden de Pago ', CONVERT(ds.nro_op_pa6 USING utf8mb4)), NULL) AS nro_comprobante,
+        ds.importe AS debe,
+        NULL AS haber,
+        6 AS tipo,
+        ds.id AS id_registro,
+        NULL AS garantia_devuelta,
+        ds.anulado AS anulado
+    FROM devoluciones_saldo ds
+    WHERE ds.id_cliente = ?
+
 ) m
 CROSS JOIN (SELECT @saldo := 0) vars
 ORDER BY m.fecha, m.tipo;`,
       {
         type: QueryTypes.SELECT,
-        replacements: [id_cliente, id_cliente, id_cliente, id_cliente, id_cliente, id_cliente],
+        replacements: [id_cliente, id_cliente, id_cliente, id_cliente, id_cliente, id_cliente, id_cliente],
       },
     );
 
@@ -878,6 +897,20 @@ FROM (
     LEFT JOIN recibos ON ci.nro_recibo = recibos.id
     WHERE IFNULL(recibos.anulado,0) = 0 and ci.anulado = 0
 
+    UNION ALL
+
+    /* DEVOLUCIONES DE SALDO A FAVOR / EXCEDENTE */
+    SELECT
+        ds.id_cliente,
+        ds.fecha,
+        _utf8mb4'Devolución excedente' AS concepto,
+        IF(ds.nro_op_pa6 IS NOT NULL AND ds.nro_op_pa6 <> '', CONCAT(_utf8mb4'Orden de Pago ', CONVERT(ds.nro_op_pa6 USING utf8mb4)), NULL) AS nro_comprobante,
+        ds.importe AS debe,
+        NULL AS haber,
+        6 AS tipo
+    FROM devoluciones_saldo ds
+    WHERE ds.anulado = 0
+
 ) m
 INNER JOIN clientes c ON c.id = m.id_cliente
 WHERE c.es_cia_seguros = 0
@@ -995,6 +1028,21 @@ FROM (
     LEFT JOIN recibos ON ci.nro_recibo = recibos.id
     WHERE IFNULL(recibos.anulado,0) = 0
       AND ci.fecha <= :fecha and ci.anulado = 0
+
+    UNION ALL
+
+    /* DEVOLUCIONES DE SALDO A FAVOR / EXCEDENTE */
+    SELECT
+        ds.id_cliente,
+        ds.fecha,
+        _utf8mb4'Devolución excedente' AS concepto,
+        IF(ds.nro_op_pa6 IS NOT NULL AND ds.nro_op_pa6 <> '', CONCAT(_utf8mb4'Orden de Pago ', CONVERT(ds.nro_op_pa6 USING utf8mb4)), NULL) AS nro_comprobante,
+        ds.importe AS debe,
+        NULL AS haber,
+        6 AS tipo
+    FROM devoluciones_saldo ds
+    WHERE ds.anulado = 0
+      AND ds.fecha <= :fecha
 ) m
 INNER JOIN clientes c ON c.id = m.id_cliente
 WHERE c.es_cia_seguros = 0
@@ -1932,6 +1980,205 @@ export const anulacionDevolucionGarantia = async (req, res) => {
   }
 };
 
+export const postDevolucionSaldo = async (req, res) => {
+  const {
+    id_cliente,
+    fecha,
+    importe,
+    nro_op_pa6,
+    observacion,
+    usuario_alta_registro,
+  } = req.body;
+
+  if (!id_cliente) {
+    return res.send({
+      status: false,
+      message: "Falta el identificador del cliente.",
+    });
+  }
+
+  const montoADevolver = Number(importe);
+  if (!Number.isFinite(montoADevolver) || montoADevolver <= 0) {
+    return res.send({
+      status: false,
+      message: "El importe a devolver debe ser mayor a 0.",
+    });
+  }
+
+  let transaction_giama_renting;
+
+  try {
+    const clienteResult = await giama_renting.query(
+      `SELECT id FROM clientes WHERE id = ?`,
+      { replacements: [id_cliente], type: QueryTypes.SELECT }
+    );
+
+    if (!clienteResult || !clienteResult.length) {
+      return res.send({
+        status: false,
+        message: `No se encontró el cliente en Renting. ID recibido: ${id_cliente}`,
+      });
+    }
+
+    const fechaRegistro = fecha || getTodayDate();
+    const nroOpLimpio =
+      nro_op_pa6 && String(nro_op_pa6).trim()
+        ? String(nro_op_pa6).trim().slice(0, 50)
+        : null;
+    const obsLimpia = observacion ? String(observacion).trim() : "";
+    const usuarioAlta = req.user?.user || usuario_alta_registro || "Sistema";
+
+    transaction_giama_renting = await giama_renting.transaction();
+
+    // Registro exclusivo en Renting (sin impacto contable ni OP en PA6; entra en el Debe)
+    await giama_renting.query(
+      `INSERT INTO devoluciones_saldo (id_cliente, fecha, importe, nro_op_pa6, observacion, usuario_alta)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      {
+        replacements: [
+          id_cliente,
+          fechaRegistro,
+          montoADevolver,
+          nroOpLimpio,
+          obsLimpia,
+          usuarioAlta,
+        ],
+        type: QueryTypes.INSERT,
+        transaction: transaction_giama_renting,
+      }
+    );
+
+    await transaction_giama_renting.commit();
+
+    return res.send({
+      status: true,
+      message: "Devolución de excedente registrada correctamente (sin impacto contable en PA6).",
+    });
+  } catch (error) {
+    console.log(error);
+    if (transaction_giama_renting) await transaction_giama_renting.rollback();
+    return res.send({
+      status: false,
+      message: `Error al registrar la devolución de excedente: ${error.message}`,
+    });
+  }
+};
+
+export const anulacionDevolucionSaldo = async (req, res) => {
+  const { id_registro, motivo } = req.body;
+  if (!id_registro) {
+    return res.send({
+      status: false,
+      message: "Falta el identificador de la devolución",
+    });
+  }
+  if (!motivo || !motivo.trim()) {
+    return res.send({
+      status: false,
+      message: "Debe ingresar un motivo para la anulación",
+    });
+  }
+
+  let transaction_giama_renting;
+  try {
+    transaction_giama_renting = await giama_renting.transaction();
+
+    const [devolucion] = await giama_renting.query(
+      "SELECT id, id_cliente, importe, nro_op_pa6, observacion, anulado FROM devoluciones_saldo WHERE id = ?",
+      {
+        replacements: [id_registro],
+        type: QueryTypes.SELECT,
+        transaction: transaction_giama_renting,
+      }
+    );
+
+    if (!devolucion) {
+      await transaction_giama_renting.rollback();
+      return res.send({
+        status: false,
+        message: "No se encontró el registro de devolución de excedente",
+      });
+    }
+
+    if (Number(devolucion.anulado) === 1) {
+      await transaction_giama_renting.rollback();
+      return res.send({
+        status: false,
+        message: "Esta devolución de excedente ya fue anulada",
+      });
+    }
+
+    const fechaHoy = getTodayDate();
+    const monto = Number(devolucion.importe) || 0;
+
+    await giama_renting.query(
+      "UPDATE devoluciones_saldo SET anulado = 1, fecha_anulacion = ?, motivo_anulacion = ? WHERE id = ?",
+      {
+        replacements: [fechaHoy, motivo.trim(), id_registro],
+        type: QueryTypes.UPDATE,
+        transaction: transaction_giama_renting,
+      }
+    );
+
+    await registrarAnulacion({
+      tipo: "devolucion_saldo",
+      id_registro,
+      nro_asiento_anulacion: null,
+      concepto: `Devolución excedente - $${monto.toFixed(2)}${devolucion.nro_op_pa6 ? " (Orden de Pago " + devolucion.nro_op_pa6 + ")" : ""}${devolucion.observacion ? " - " + devolucion.observacion : ""}`,
+      motivo: motivo.trim(),
+      req,
+      transaction: transaction_giama_renting,
+    });
+
+    await transaction_giama_renting.commit();
+
+    return res.send({
+      status: true,
+      message: "Devolución de excedente anulada correctamente",
+    });
+  } catch (error) {
+    console.log(error);
+    if (transaction_giama_renting) await transaction_giama_renting.rollback();
+    return res.send({
+      status: false,
+      message: `Error al anular la devolución de excedente: ${error.message}`,
+    });
+  }
+};
+
+export const getDevolucionesSaldo = async (req, res) => {
+  try {
+    const resultado = await giama_renting.query(
+      `SELECT
+         ds.id,
+         ds.id_cliente,
+         c.nro_documento AS cuit_cliente,
+         COALESCE(
+           NULLIF(TRIM(CONCAT(IFNULL(c.nombre, ''), ' ', IFNULL(c.apellido, ''))), ''),
+           c.razon_social,
+           CONCAT('Cliente #', ds.id_cliente)
+         ) AS nombre_cliente,
+         ds.fecha,
+         ds.importe,
+         ds.nro_op_pa6,
+         ds.observacion,
+         ds.usuario_alta,
+         ds.anulado,
+         ds.fecha_anulacion,
+         ds.motivo_anulacion,
+         ds.created_at
+       FROM devoluciones_saldo ds
+       LEFT JOIN clientes c ON c.id = ds.id_cliente
+       ORDER BY ds.fecha DESC, ds.id DESC`,
+      { type: QueryTypes.SELECT }
+    );
+    return res.send(resultado);
+  } catch (error) {
+    const { body } = handleError(error, "devoluciones de excedente", acciones.get);
+    return res.send(body);
+  }
+};
+
 export const exportarCtacteCliente = async (req, res) => {
   const { id_cliente } = req.body;
   try {
@@ -2077,11 +2324,26 @@ FROM (
     LEFT JOIN vehiculos v ON v.id = dg.id_vehiculo
     WHERE dg.id_cliente = ? AND dg.anulado = 0
 
+    UNION ALL
+
+    /* DEVOLUCIONES DE SALDO A FAVOR / EXCEDENTE (SIN IMPACTO EN PA6 - ENTRA AL DEBE) */
+    SELECT
+        ds.fecha AS fecha,
+        _utf8mb4'Devolución excedente' AS concepto,
+        IF(ds.nro_op_pa6 IS NOT NULL AND ds.nro_op_pa6 <> '', CONCAT(_utf8mb4'Orden de Pago ', CONVERT(ds.nro_op_pa6 USING utf8mb4)), NULL) AS nro_comprobante,
+        ds.importe AS debe,
+        NULL AS haber,
+        6 AS tipo,
+        ds.id AS id_registro,
+        NULL AS garantia_devuelta
+    FROM devoluciones_saldo ds
+    WHERE ds.id_cliente = ? AND ds.anulado = 0
+
 ) m
 CROSS JOIN (SELECT @saldo := 0) vars
 ORDER BY m.fecha, m.tipo;`,
       {
-        replacements: [id_cliente, id_cliente, id_cliente, id_cliente, id_cliente],
+        replacements: [id_cliente, id_cliente, id_cliente, id_cliente, id_cliente, id_cliente],
         type: QueryTypes.SELECT,
       }
     );

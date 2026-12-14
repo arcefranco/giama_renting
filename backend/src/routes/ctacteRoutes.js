@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { auth } from "../middlewares/auth.js";
+import { authorizeRoles } from "../middlewares/roles.js";
 
-import {postPago, ctaCteCliente, fichaCtaCte, getEstadoDeuda, anulacionFactura, anulacionRecibo, anulacionDeuda, postDevolucionGarantia, anulacionDevolucionGarantia, exportarCtacteCliente, getMotivoAnulacion} from "../controllers/ctacteController.js";
+import {postPago, ctaCteCliente, fichaCtaCte, getEstadoDeuda, anulacionFactura, anulacionRecibo, anulacionDeuda, postDevolucionGarantia, anulacionDevolucionGarantia, postDevolucionSaldo, anulacionDevolucionSaldo, getDevolucionesSaldo, exportarCtacteCliente, getMotivoAnulacion} from "../controllers/ctacteController.js";
 const ctacteRouter = Router();
 ctacteRouter.use((req, res, next) => {
   res.header(
@@ -21,5 +22,8 @@ ctacteRouter.post("/anulacionRecibo", auth, anulacionRecibo);
 ctacteRouter.post("/anulacionDeuda", auth, anulacionDeuda);
 ctacteRouter.post("/devolucionGarantia", auth, postDevolucionGarantia);
 ctacteRouter.post("/anulacionDevolucionGarantia", auth, anulacionDevolucionGarantia);
+ctacteRouter.get("/devolucionesSaldo", auth, authorizeRoles("2"), getDevolucionesSaldo);
+ctacteRouter.post("/devolucionSaldo", auth, authorizeRoles("2"), postDevolucionSaldo);
+ctacteRouter.post("/anulacionDevolucionSaldo", auth, authorizeRoles("2"), anulacionDevolucionSaldo);
 ctacteRouter.post("/getMotivoAnulacion", auth, getMotivoAnulacion);
 export default ctacteRouter;

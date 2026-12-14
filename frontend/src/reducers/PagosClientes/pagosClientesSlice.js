@@ -5,6 +5,7 @@ import { handleAsyncThunk, responses } from "../../helpers/handleAsyncThunk.js";
 
 const initialState = {
   ctacteCliente: [],
+  devolucionesSaldo: [],
   nro_recibo: null,
   ficha: null,
   codigo: null,
@@ -44,6 +45,36 @@ export const anulacionDevolucionGarantia = createAsyncThunk(
   async (data, { rejectWithValue }) =>
     handleAsyncThunk(
       () => pagosClientesService.anulacionDevolucionGarantia(data),
+      responses.successObject,
+      rejectWithValue
+    )
+);
+
+export const getDevolucionesSaldo = createAsyncThunk(
+  "getDevolucionesSaldo",
+  async (_, { rejectWithValue }) =>
+    handleAsyncThunk(
+      () => pagosClientesService.getDevolucionesSaldo(),
+      responses.array,
+      rejectWithValue
+    )
+);
+
+export const postDevolucionSaldo = createAsyncThunk(
+  "postDevolucionSaldo",
+  async (data, { rejectWithValue }) =>
+    handleAsyncThunk(
+      () => pagosClientesService.postDevolucionSaldo(data),
+      responses.successObject,
+      rejectWithValue
+    )
+);
+
+export const anulacionDevolucionSaldo = createAsyncThunk(
+  "anulacionDevolucionSaldo",
+  async (data, { rejectWithValue }) =>
+    handleAsyncThunk(
+      () => pagosClientesService.anulacionDevolucionSaldo(data),
       responses.successObject,
       rejectWithValue
     )
@@ -119,6 +150,7 @@ export const pagosClientesSlice = createSlice({
       isLoading: false,
       message: "",
       ctacteCliente: state.ctacteCliente,
+      devolucionesSaldo: state.devolucionesSaldo,
       nro_recibo: null,
       tipo_factura: null,
       cliente_factura: null,
@@ -174,6 +206,52 @@ export const pagosClientesSlice = createSlice({
       state.isError = true;
       state.isSuccess = false;
       state.message = action.payload?.message || action.payload || "Error al anular la devolución de garantía";
+    });
+    builder.addCase(getDevolucionesSaldo.pending, (state) => {
+      state.isLoading = true;
+    });
+    builder.addCase(getDevolucionesSaldo.fulfilled, (state, action) => {
+      state.isLoading = false;
+      state.isSuccess = true;
+      state.isError = false;
+      state.message = "";
+      state.devolucionesSaldo = action.payload;
+    });
+    builder.addCase(getDevolucionesSaldo.rejected, (state, action) => {
+      state.isLoading = false;
+      state.isError = true;
+      state.isSuccess = false;
+      state.message = action.payload?.message || action.payload || "Error al obtener las devoluciones de excedente";
+    });
+    builder.addCase(postDevolucionSaldo.pending, (state) => {
+      state.isLoading = true;
+    });
+    builder.addCase(postDevolucionSaldo.fulfilled, (state, action) => {
+      state.isLoading = false;
+      state.isSuccess = true;
+      state.isError = false;
+      state.message = action.payload.message;
+    });
+    builder.addCase(postDevolucionSaldo.rejected, (state, action) => {
+      state.isLoading = false;
+      state.isError = true;
+      state.isSuccess = false;
+      state.message = action.payload?.message || action.payload || "Error al registrar la devolución de excedente";
+    });
+    builder.addCase(anulacionDevolucionSaldo.pending, (state) => {
+      state.isLoading = true;
+    });
+    builder.addCase(anulacionDevolucionSaldo.fulfilled, (state, action) => {
+      state.isLoading = false;
+      state.isSuccess = true;
+      state.isError = false;
+      state.message = action.payload.message;
+    });
+    builder.addCase(anulacionDevolucionSaldo.rejected, (state, action) => {
+      state.isLoading = false;
+      state.isError = true;
+      state.isSuccess = false;
+      state.message = action.payload?.message || action.payload || "Error al anular la devolución de excedente";
     });
     builder.addCase(ctacteCliente.pending, (state) => {
       state.isLoading = true;
