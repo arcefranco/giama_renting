@@ -218,6 +218,7 @@ const ReporteContratos = () => {
   }
 
   const renderContratoDigital = (data) => {
+    if (!["1", "2", "4", "5", "6"].some((r) => userRoles.includes(r))) return null;
     return (
       <TableActionButton
         variant="primary"

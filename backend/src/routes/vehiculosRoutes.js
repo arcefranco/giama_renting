@@ -26,9 +26,15 @@ import {
   anularRemito,
   getFacturaVentaVehiculo,
   anularFacturaVentaVehiculo,
+  getProximoNroContratoComodato,
+  getConcesionarios,
+  postConcesionario,
+  toggleBloqueoConcesionario,
+  deleteConcesionario,
 } from "../controllers/vehiculosController.js";
 import { upload } from "../middlewares/upload.js";
 import { auth } from "../middlewares/auth.js";
+import { authorizeAdmin } from "../middlewares/roles.js";
 
 
 const vehiculosRouter = Router();
@@ -55,6 +61,24 @@ vehiculosRouter.post(
   auth,
   upload.array("images"),
   postVehiculo
+);
+vehiculosRouter.get(
+  "/proximo-nro-comodato",
+  auth,
+  getProximoNroContratoComodato
+);
+vehiculosRouter.get("/concesionarios", auth, getConcesionarios);
+vehiculosRouter.post("/concesionarios", auth, postConcesionario);
+vehiculosRouter.patch(
+  "/concesionarios/:id/bloquear",
+  auth,
+  toggleBloqueoConcesionario
+);
+vehiculosRouter.delete(
+  "/concesionarios/:id",
+  auth,
+  authorizeAdmin(),
+  deleteConcesionario
 );
 vehiculosRouter.post(
   "/postImagenesVehiculo",
