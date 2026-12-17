@@ -11,7 +11,11 @@ import { renderEstadoVehiculo } from '../../../utils/renderEstadoVehiculo';
 import { useToastFeedback } from '../../../customHooks/useToastFeedback';
 import FacturaVentaModal from './FacturaVentaModal';
 import Swal from 'sweetalert2';
-import { getFacturaVentaVehiculo, anularFacturaVentaVehiculo as anularFacturaVentaVehiculoService } from '../../../reducers/Vehiculos/vehiculosService';
+import {
+  getFacturaVentaVehiculo,
+  anularFacturaVentaVehiculo as anularFacturaVentaVehiculoService,
+  getConcesionarios,
+} from '../../../reducers/Vehiculos/vehiculosService';
 
 const UpdateVehiculo = () => {
   const { id } = useParams();
@@ -45,12 +49,28 @@ const UpdateVehiculo = () => {
     estado: '',
     polarizado: '',
     cubre_asiento: '',
-    observaciones: ''
+    observaciones: '',
+    concesionaria_comodato: '',
+    nro_contrato_comodato: ''
   });
+
+  const esComodato =
+    String(vehiculo?.[0]?.tipo_ingreso || "COMPRA").toUpperCase() === "COMODATO";
 
   const [modalFacturaVentaOpen, setModalFacturaVentaOpen] = useState(false);
   const [facturaVentaData, setFacturaVentaData] = useState(null);
   const [tieneFacturaVentaAnulable, setTieneFacturaVentaAnulable] = useState(false);
+  const [concesionarios, setConcesionarios] = useState([]);
+
+  useEffect(() => {
+    getConcesionarios()
+      .then((res) => {
+        if (res?.status && Array.isArray(res.data)) {
+          setConcesionarios(res.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     dispatch(getModelos());
@@ -99,6 +119,8 @@ const UpdateVehiculo = () => {
         dominio: vehiculo[0].dominio ? vehiculo[0].dominio : "",
         dominio_provisorio: vehiculo[0].dominio_provisorio ? vehiculo[0].dominio_provisorio : "",
         observaciones: vehiculo[0].observaciones ? vehiculo[0].observaciones : "",
+        concesionaria_comodato: vehiculo[0].concesionaria_comodato || "",
+        nro_contrato_comodato: vehiculo[0].nro_contrato_comodato || "",
       });
     }
   }, [vehiculo]);
@@ -295,9 +317,23 @@ const UpdateVehiculo = () => {
             <p className={styles.loadingText}>Cargando...</p>
           </div>
         )}
-        <h2 style={{ display: "flex", alignItems: "center" }}>
+        <h2 style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           Modificar datos del vehículo: {vehiculo && vehiculo[0]?.dominio ? vehiculo[0]?.dominio :
             vehiculo && vehiculo[0]?.dominio_provisorio ? vehiculo[0]?.dominio_provisorio + " (PROVISORIO)" : "SIN DOMINIO"} {vehiculo && renderEstadoVehiculo(vehiculo[0], "grande")}
+          {esComodato && (
+            <span
+              style={{
+                backgroundColor: "#4f46e5",
+                color: "#fff",
+                fontSize: "0.75rem",
+                fontWeight: 600,
+                padding: "4px 10px",
+                borderRadius: "999px",
+              }}
+            >
+              COMODATO
+            </span>
+          )}
         </h2>
         <form className={styles.form}>
           <fieldset className={styles.fieldSet}>
@@ -342,23 +378,65 @@ const UpdateVehiculo = () => {
 
 
 
-            <div className={styles.inputContainer}>
-              <span>Fecha inicio de amortización</span>
-              <input type="date" name="fecha_inicio_amortizacion" value={form.fecha_inicio_amortizacion}
-                disabled={vehiculo?.length && vehiculo[0]["fecha_inicio_amortizacion"] ? true : disabledFin} onChange={handleChange} />
-            </div>
+            {esComodato ? (
+              <>
+                <div className={styles.inputContainer}>
+                  <span>Concesionario / Empresa</span>
+                  <select
+                    disabled={disabledFin}
+                    name="concesionaria_comodato"
+                    value={form.concesionaria_comodato}
+                    onChange={handleChange}
+                  >
+                    <option value="">Seleccionar</option>
+                    {concesionarios
+                      .filter(
+                        (c) =>
+                          Number(c.activo ?? 1) === 1 ||
+                          String(c.id) === String(form.concesionaria_comodato)
+                      )
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.nombre}
+                          {Number(c.activo ?? 1) === 0 ? " (Bloqueada)" : ""}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <div className={styles.inputContainer}>
+                  <span>Número de contrato</span>
+                  <input
+                    disabled={disabledFin}
+                    type="number"
+                    min={1}
+                    step={1}
+                    name="nro_contrato_comodato"
+                    value={form.nro_contrato_comodato}
+                    onChange={handleChange}
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                <div className={styles.inputContainer}>
+                  <span>Fecha inicio de amortización</span>
+                  <input type="date" name="fecha_inicio_amortizacion" value={form.fecha_inicio_amortizacion}
+                    disabled={vehiculo?.length && vehiculo[0]["fecha_inicio_amortizacion"] ? true : disabledFin} onChange={handleChange} />
+                </div>
 
-            <div className={styles.inputContainer}>
-              <span>Meses amortización</span>
-              <input disabled={disabledFin} type="number" name="meses_amortizacion" value={form.meses_amortizacion} onChange={handleChange} />
-            </div>
+                <div className={styles.inputContainer}>
+                  <span>Meses amortización</span>
+                  <input disabled={disabledFin} type="number" name="meses_amortizacion" value={form.meses_amortizacion} onChange={handleChange} />
+                </div>
+              </>
+            )}
 
             <div className={styles.inputContainer}>
               <span>Color</span>
               <input disabled={disabledFin} type="text" name="color" value={form.color} onChange={handleChange} />
             </div>
 
-            {!disabledFin && !vehiculo?.[0]?.fecha_venta && (Number(vehiculo?.[0]?.estado_actual) === 10 || Number(form?.estado) === 10) && (
+            {!esComodato && !disabledFin && !vehiculo?.[0]?.fecha_venta && (Number(vehiculo?.[0]?.estado_actual) === 10 || Number(form?.estado) === 10) && (
               <div className={styles.inputContainer}>
                 <span>Factura de venta</span>
                 <button
@@ -412,7 +490,7 @@ const UpdateVehiculo = () => {
                 <span>Estado</span>
                 <SelectEstados
                   disabled={disabledAdm}
-                  disabledOptions={[11]}
+                  disabledOptions={esComodato ? [5, 9, 10, 11] : [11, 12]}
                   estados={estados}
                   value={form.estado}
                   onChange={(value) => {

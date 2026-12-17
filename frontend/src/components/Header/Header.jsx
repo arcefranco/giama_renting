@@ -16,7 +16,7 @@ const menuItems = [
       { label: "Listado vehículos", to: "/vehiculosReporte", roles: ["2", "3", "4", "5"] },
       { label: "Listado fichas", to: "/vehiculos/ficha/reporte", roles: ["2", "3", "4", "5"] },
       { label: "Situación de la flota", to: "/vehiculos/situacionFlota", roles: ["2", "3", "4", "5"] },
-      { label: "Remitos", to: "/vehiculos/remitos", roles: ["1", "2", "3", "4", "5", "6"] },
+      { label: "Remitos", to: "/vehiculos/remitos", roles: ["1", "2", "4", "5", "6"] },
       { label: "Siniestros / Inspecciones", to: "/vehiculos/siniestros", roles: ["1", "2", "4", "6", "7"] },
       { label: "Importación masiva de vehículos", to: "/vehiculos/importacionMasiva", roles: ["1"] }
     ],
@@ -34,7 +34,7 @@ const menuItems = [
     title: "Alquileres",
     items: [
       { label: "Alta de contrato", to: "/alquileres/contrato", roles: ["2"] },
-      { label: "Listado contratos digitales", to: "/alquileres/contratos-digitales/listado", roles: ["1", "2", "3", "4", "5", "6"] },
+      { label: "Listado contratos digitales", to: "/alquileres/contratos-digitales/listado", roles: ["1", "2", "4", "5", "6"] },
       { label: "Listado de alquileres", to: "/alquileres/reporte", roles: ["2", "3", "5"] },
       { label: "Listado de contratos", to: "/alquileres/contrato/reporte", roles: ["2", "3", "5", "6"] },
     ]

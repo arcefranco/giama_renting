@@ -9,7 +9,8 @@ export const ESTADOS_ESTATICOS = [
   { id: 8, nombre: "Cobrado DT", color: "#555555" },
   { id: 9, nombre: "Reservado venta", color: "#009688" },
   { id: 10, nombre: "Vendido sin facturar", color: "#fd7e14" },
-  { id: 11, nombre: "Vendido Facturado", color: "#198754" }
+  { id: 11, nombre: "Vendido Facturado", color: "#198754" },
+  { id: 12, nombre: "Devuelto comodato", color: "#6c757d" }
 ];
 
 export const getColorByEstadoId = (id) =>
@@ -25,6 +26,10 @@ export const getNombreByEstadoId = (id) =>
 export const getEstadoVehiculoInfo = (vehiculo, estados = []) => {
   if (vehiculo?.estado_actual === 8) {
     return { nombre: "Cobrado DT", color: "#555555" };
+  }
+
+  if (vehiculo?.estado_actual === 12) {
+    return { nombre: "Devuelto comodato", color: "#6c757d" };
   }
 
   if (vehiculo?.estado_actual === 9) {
