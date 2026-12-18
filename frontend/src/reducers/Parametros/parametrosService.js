@@ -2,6 +2,7 @@ import {
   postFunction,
   postArrayFunction,
   getFunction,
+  getObjectFunction,
 } from "../axios/axiosFunctions";
 
 const postModelo = async (data) => {
@@ -50,6 +51,18 @@ const getProveedorGPSById = async (data) => {
   return postArrayFunction("parametros/getProveedorGPSById", data);
 };
 
+export const getProveedoresVehiculoParam = async () => {
+  return getObjectFunction("parametros/proveedoresVehiculo");
+};
+
+export const postProveedorVehiculo = async (data) => {
+  return postFunction("parametros/postProveedorVehiculo", data);
+};
+
+export const deleteProveedorVehiculo = async (data) => {
+  return postFunction("parametros/deleteProveedorVehiculo", data);
+};
+
 const parametrosService = {
   postModelo,
   postProveedorGPS,
@@ -64,5 +77,8 @@ const parametrosService = {
   getModeloById,
   getSucursalById,
   getProveedorGPSById,
+  getProveedoresVehiculoParam,
+  postProveedorVehiculo,
+  deleteProveedorVehiculo,
 };
 export default parametrosService;
