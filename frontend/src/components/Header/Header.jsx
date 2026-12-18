@@ -47,6 +47,7 @@ const menuItems = [
       { label: "Conceptos de egresos", to: "/costos/alta/egresos", roles: ["1", "2"] },
       { label: "Modelos", to: "/parametros/modelos", roles: ["1", "2"] },
       { label: "Proveedores GPS", to: "/parametros/proveedoresGPS", roles: ["1"] },
+      { label: "Proveedores de vehículos", to: "/parametros/proveedoresVehiculos", roles: ["1", "2"] },
       { label: "Sucursales", to: "/parametros/sucursales", roles: ["1", "4"] }
     ]
   },
