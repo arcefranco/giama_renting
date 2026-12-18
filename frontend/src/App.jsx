@@ -39,6 +39,7 @@ import AdminRoute from "./utils/AdminRoute";
 import Egresos from "./components/Costos/Egresos";
 import Modelos from "./components/Parametros/Modelos/Modelos";
 import ProveedoresGPS from "./components/Parametros/ProveedoresGPS/ProveedoresGPS";
+import ProveedoresVehiculos from "./components/Parametros/ProveedoresVehiculos/ProveedoresVehiculos";
 import Sucursales from "./components/Parametros/Sucursales/Sucursales";
 import UpdateProveedorGPS from "./components/Parametros/ProveedoresGPS/UpdateProveedorGPS";
 import UpdateModelo from "./components/Parametros/Modelos/UpdateModelo";
@@ -206,6 +207,7 @@ function App() {
           <Route element={<PrivateRoute allowedRoles={["1", "2"]} />}>
             <Route path='/parametros/modelos' element={<Modelos />} />
             <Route path='/parametros/modelos/:id' element={<UpdateModelo />} />
+            <Route path='/parametros/proveedoresVehiculos' element={<ProveedoresVehiculos />} />
           </Route>
           <Route element={<PrivateRoute allowedRoles={["1", "4"]} />}>
             <Route path='/parametros/sucursales' element={<Sucursales />} />
