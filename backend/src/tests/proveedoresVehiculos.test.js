@@ -137,5 +137,77 @@ describe("Proveedores de Vehículos (dinámico, sin hardcode)", () => {
     assert.equal(res.body.data.length, 1);
     assert.equal(res.body.tiposResponsable.length, 1);
   });
+
+  it("postProveedorVehiculo (nuevo: true) rechaza campos obligatorios faltantes y CUIT duplicado", async () => {
+    const resFaltantes = createMockRes();
+    await postProveedorVehiculo(
+      { body: { nuevo: true, RazonSocial: "", Cuit: "", TipoResponsable: 1 } },
+      resFaltantes
+    );
+    assert.equal(resFaltantes.body.status, false);
+    assert.match(resFaltantes.body.message, /Razón Social, CUIT y Tipo de Responsable/i);
+
+    mock.method(pa7_giama_renting, "query", async () => [
+      { Codigo: 111, RazonSocial: "DETROIT 1925 SA" },
+    ]);
+    const resDup = createMockRes();
+    await postProveedorVehiculo(
+      {
+        body: {
+          nuevo: true,
+          RazonSocial: "DETROIT 1925 SA",
+          Cuit: "30-71021628-9",
+          TipoResponsable: 1,
+        },
+      },
+      resDup
+    );
+    assert.equal(resDup.body.status, false);
+    assert.match(resDup.body.message, /Ya existe un proveedor con ese CUIT/i);
+  });
+
+  it("postProveedorVehiculo rechaza proveedor inexistente en PA7 o ya habilitado en Renting", async () => {
+    mock.method(pa7_giama_renting, "query", async () => []);
+    const resNoPa7 = createMockRes();
+    await postProveedorVehiculo({ body: { codigo_proveedor: 9999 } }, resNoPa7);
+    assert.equal(resNoPa7.body.status, false);
+    assert.match(resNoPa7.body.message, /no existe en PA7/i);
+
+    mock.restoreAll();
+    mock.method(pa7_giama_renting, "query", async () => [{ Codigo: 111 }]);
+    mock.method(giama_renting, "query", async () => [{ id: 2 }]);
+    const resYaHab = createMockRes();
+    await postProveedorVehiculo({ body: { codigo_proveedor: 111 } }, resYaHab);
+    assert.equal(resYaHab.body.status, false);
+    assert.match(resYaHab.body.message, /ya está habilitado/i);
+  });
+
+  it("rechaza códigos inválidos en postProveedorVehiculo y deleteProveedorVehiculo", async () => {
+    const resPostInv = createMockRes();
+    await postProveedorVehiculo({ body: { codigo_proveedor: -5 } }, resPostInv);
+    assert.equal(resPostInv.body.status, false);
+
+    const resDelInv = createMockRes();
+    await deleteProveedorVehiculo({ body: { codigo_proveedor: "abc" } }, resDelInv);
+    assert.equal(resDelInv.body.status, false);
+  });
+
+  it("maneja errores de base de datos con handleError sin crashear", async () => {
+    mock.method(giama_renting, "query", async () => {
+      throw new Error("DB connection lost");
+    });
+
+    const resGet = createMockRes();
+    await getProveedoresVehiculo({}, resGet);
+    assert.equal(resGet.body.status, false);
+
+    const resParam = createMockRes();
+    await getProveedoresVehiculoParam({}, resParam);
+    assert.equal(resParam.body.status, false);
+
+    const resDel = createMockRes();
+    await deleteProveedorVehiculo({ body: { codigo_proveedor: 111 } }, resDel);
+    assert.equal(resDel.body.status, false);
+  });
 });
 

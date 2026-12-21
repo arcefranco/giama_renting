@@ -4,8 +4,11 @@ import { giama_renting, pa7_giama_renting } from "../../helpers/connection.js";
 import {
   insertVehiculo,
   updateVehiculo,
+  getVehiculos,
+  getVehiculosById,
   getCostoNetoVehiculo,
   getAmortizacion,
+  getFichas,
   calcularProximoNroComodato,
   getProximoNroContratoComodato,
   getConcesionarios,
@@ -424,6 +427,188 @@ describe("Vehículos en Comodato — Suite QA", () => {
         nextCalled = true;
       });
       assert.equal(nextCalled, true);
+    });
+  });
+
+  describe("6. Edge cases críticos de transaccionalidad, permisos y reportes", () => {
+    it("hace ROLLBACK en giama_renting si falla el INSERT en comodato y nunca toca PA7", async () => {
+      const tx = createMockTx();
+      mock.method(giama_renting, "transaction", async () => tx);
+      mock.method(giama_renting, "query", async () => {
+        throw new Error("Simulated FK error");
+      });
+      const pa7Spy = mock.method(pa7_giama_renting, "transaction", async () => {
+        throw new Error("NO debe abrir transacción en pa7");
+      });
+
+      const result = await insertVehiculo({
+        body: {
+          tipo_ingreso: "COMODATO",
+          modelo: 12,
+          sucursal: 1,
+          concesionaria_comodato: 999,
+          nro_contrato_comodato: 1,
+          dominio: "AH645XB",
+        },
+        files: [],
+      });
+
+      assert.equal(result.status, false);
+      assert.equal(tx.rolledBack, true);
+      assert.equal(tx.committed, false);
+      assert.equal(pa7Spy.mock.callCount(), 0);
+    });
+
+    it("rechaza tipo_ingreso inválido y valores no enteros para concesionaria/contrato", async () => {
+      const resTipo = await insertVehiculo({
+        body: { tipo_ingreso: "PRESTAMO", modelo: 12, sucursal: 1 },
+        files: [],
+      });
+      assert.equal(resTipo.status, false);
+
+      const resContratoCero = await insertVehiculo({
+        body: {
+          tipo_ingreso: "COMODATO",
+          modelo: 12,
+          sucursal: 1,
+          concesionaria_comodato: 1,
+          nro_contrato_comodato: 0,
+        },
+        files: [],
+      });
+      assert.equal(resContratoCero.status, false);
+
+      const resConcTexto = await insertVehiculo({
+        body: {
+          tipo_ingreso: "COMODATO",
+          modelo: 12,
+          sucursal: 1,
+          concesionaria_comodato: "Giama Fiat",
+          nro_contrato_comodato: 1,
+        },
+        files: [],
+      });
+      assert.equal(resConcTexto.status, false);
+    });
+
+    it("updateVehiculo bloquea estados de venta (5, 9, 10), meses_amortizacion > 0 y exige rol Finanzas para editar comodato", async () => {
+      const vehiculoComodato = [
+        {
+          id: 700,
+          tipo_ingreso: "COMODATO",
+          concesionaria_comodato: 1,
+          nro_contrato_comodato: 1,
+          estado_actual: 2,
+          fecha_venta: null,
+          precio_venta: null,
+          fecha_preparacion: null,
+          fecha_inicio_amortizacion: null,
+          meses_amortizacion: 0,
+          nro_chasis: "CH700",
+          nro_motor: "MO700",
+          color: "Gris",
+          observaciones: "",
+          dominio: "AH645XB",
+          dominio_provisorio: null,
+          kilometros_actuales: 1200,
+          fecha_medicion_km: null,
+          ubicacion: "Central",
+          dispositivo_peaje: null,
+          sucursal: 1,
+          proveedor_gps: null,
+          nro_serie_gps: null,
+          calcomania: 0,
+          gnc: 0,
+          polarizado: 0,
+          cubre_asiento: 0,
+        },
+      ];
+      mock.method(giama_renting, "query", async () => vehiculoComodato);
+
+      for (const estadoVenta of [5, 9, 10]) {
+        const res = createMockRes();
+        await updateVehiculo(
+          { body: { id: 700, estado: estadoVenta }, user: { roles: "1" } },
+          res
+        );
+        assert.equal(res.body.status, false);
+        assert.match(res.body.message, /comodato/i);
+      }
+
+      const resMeses = createMockRes();
+      await updateVehiculo(
+        { body: { id: 700, meses_amortizacion: 60, estado: 2 }, user: { roles: "1" } },
+        resMeses
+      );
+      assert.equal(resMeses.body.status, false);
+      assert.match(resMeses.body.message, /no se amortiza/i);
+
+      const resPermiso = createMockRes();
+      await updateVehiculo(
+        {
+          body: { id: 700, nro_contrato_comodato: 2, estado: 2 },
+          user: { roles: "4" },
+        },
+        resPermiso
+      );
+      assert.equal(resPermiso.body.status, false);
+      assert.match(resPermiso.body.message, /finanzas/i);
+    });
+
+    it("getVehiculos y getVehiculosById hacen LEFT JOIN con concesionarios devolviendo concesionaria_comodato_nombre", async () => {
+      const sqls = [];
+      mock.method(giama_renting, "query", async (sql) => {
+        sqls.push(sql);
+        return [
+          {
+            id: 700,
+            dominio: "AH645XB",
+            tipo_ingreso: "COMODATO",
+            concesionaria_comodato: 1,
+            concesionaria_comodato_nombre: "DETROIT 1925 SA",
+          },
+        ];
+      });
+
+      const resAll = createMockRes();
+      await getVehiculos({}, resAll);
+      assert.equal(resAll.body[0].concesionaria_comodato_nombre, "DETROIT 1925 SA");
+      assert.ok(sqls[0].includes("LEFT JOIN concesionarios conc"));
+
+      const resById = createMockRes();
+      await getVehiculosById({ body: { id: 700 } }, resById);
+      assert.equal(resById.body[0].concesionaria_comodato_nombre, "DETROIT 1925 SA");
+      assert.ok(sqls[1].includes("LEFT JOIN concesionarios conc"));
+    });
+
+    it("getFichas incluye guard v.tipo_ingreso = 'COMODATO' para amortización = 0", async () => {
+      let sqlEjecutado = "";
+      mock.method(giama_renting, "query", async (sql) => {
+        if (sql.includes("FROM conceptos_costos")) {
+          return [{ nombre: "Seguro" }];
+        }
+        sqlEjecutado = sql;
+        return [
+          {
+            vehiculo: 700,
+            dominio: "AH645XB",
+            fecha_ingreso: "2026-12-17",
+            fecha_preparacion: "2026-12-17",
+            fecha_inicio_amortizacion: null,
+            dominio_provisorio: null,
+            alquiler: 500000,
+            dias_en_mes: 30,
+            amortizacion: 0,
+            costos_detallados: JSON.stringify([{ nombre: "Seguro", importe: -50000 }]),
+          },
+        ];
+      });
+
+      const res = createMockRes();
+      await getFichas({ body: { mes: 12, anio: 2026 } }, res);
+      assert.ok(sqlEjecutado.includes("v.tipo_ingreso = 'COMODATO'"));
+      assert.equal(res.body[0].amortizacion, 0);
+      assert.equal(res.body[0].total, 450000);
     });
   });
 });
