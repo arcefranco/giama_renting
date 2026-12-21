@@ -207,9 +207,22 @@ export const getProveedores = async (req, res) => {
 
 export const getProveedoresVehiculo = async (req, res) => {
   try {
+    const habilitados = await giama_renting.query(
+      "SELECT codigo_proveedor FROM proveedores_vehiculos",
+      { type: QueryTypes.SELECT }
+    );
+    const codigos = habilitados
+      .map((r) => Number(r.codigo_proveedor))
+      .filter((c) => Number.isInteger(c) && c > 0);
+
+    if (!codigos.length) {
+      return res.send([]);
+    }
+
     const resultado = await pa7_giama_renting.query(
-      "SELECT Codigo, RazonSocial, TipoResponsable FROM c_proveedores WHERE Codigo IN(11, 111, 177, 180, 190, 214)",
+      "SELECT Codigo, RazonSocial, TipoResponsable FROM c_proveedores WHERE Codigo IN (?) ORDER BY RazonSocial ASC",
       {
+        replacements: [codigos],
         type: QueryTypes.SELECT,
       }
     );
