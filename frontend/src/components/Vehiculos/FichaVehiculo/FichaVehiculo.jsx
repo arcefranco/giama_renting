@@ -83,16 +83,23 @@ const FichaVehiculo = () => {
     }
 
 
-    if (vehiculo?.length && form["mes"] && form["anio"]) {
+    const esComodato =
+      String(vehiculo?.[0]?.tipo_ingreso || "COMPRA").toUpperCase() === "COMODATO";
+
+    if (!esComodato && vehiculo?.length && form["mes"] && form["anio"]) {
       filas.push({
         tipo: "amortizacion",
         concepto: `Amortización ${periodos?.find(({ mes, anio }) => form["mes"] == mes && form["anio"] == anio)?.nombreMes} ${form["anio"]}`,
         importe: Math.round(amortizacion * (-1))
       });
-    } else if (vehiculo?.length && !form["mes"] && !form["anio"]) {
+    } else if (!esComodato && vehiculo?.length && !form["mes"] && !form["anio"]) {
+      const diasAmort = vehiculo[0]["dias_diferencia_amortizacion"];
       filas.push({
         tipo: "amortizacion",
-        concepto: `Amortización ${vehiculo[0]["dias_diferencia_amortizacion"]} dias`,
+        concepto:
+          diasAmort !== null && diasAmort !== undefined
+            ? `Amortización ${diasAmort} días`
+            : "Amortización (sin fecha de inicio)",
         importe:
           vehiculo[0]["dias_diferencia"] == 0 && amortizacion_todos_movimientos == 0
             ? 0
