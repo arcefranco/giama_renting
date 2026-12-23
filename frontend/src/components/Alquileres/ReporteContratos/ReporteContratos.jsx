@@ -285,6 +285,19 @@ const ReporteContratos = () => {
         <TableActionButton
           variant="success"
           onClick={() => {
+            if (!row.ultimo_alquiler_id) {
+              Swal.fire({
+                icon: 'warning',
+                title: 'No se puede renovar este contrato',
+                text: 'No se pudo realizar la renovación porque este contrato fue dado de alta sin un alquiler previo. Para facturarlo, utilizá Facturación Masiva.',
+                confirmButtonText: 'Entendido',
+                didOpen: () => {
+                  document.body.classList.remove('swal2-height-auto');
+                },
+              });
+              return;
+            }
+
             let fechaDesde = row.ultima_fecha_hasta || row.fecha_hasta;
             if (row.ultima_fecha_hasta) {
               const [year, month, day] = row.ultima_fecha_hasta.split('-');
@@ -295,9 +308,9 @@ const ReporteContratos = () => {
               fechaDesde = `${d.getFullYear()}-${m}-${dDay}`;
             }
 
-            // Buscar todos los contratos de la misma flota (mismo cliente) para permitir unificar contratos viejos con distintas fechas
+            // Buscar todos los contratos de la misma flota (mismo cliente) que tengan alquiler previo
             const contratosFlota = (esAVencer ? contratosAVencer : contratos)?.filter(
-              c => c.id_cliente === row.id_cliente
+              c => c.id_cliente === row.id_cliente && c.ultimo_alquiler_id
             ) || [];
 
             const vehiculosFlota = contratosFlota.map(c => {

@@ -2941,7 +2941,151 @@ export const postContratoAlquiler = async (req, res) => {
   }
 };
 
+export const postContratoFlotaSinAlquiler = async (req, res) => {
+  const {
+    id_cliente,
+    vehiculos_flota,
+    fecha_desde_contrato,
+    fecha_hasta_contrato,
+  } = req.body;
+
+  if (
+    !id_cliente ||
+    !vehiculos_flota?.length ||
+    !fecha_desde_contrato ||
+    !fecha_hasta_contrato
+  ) {
+    return res.send({
+      status: false,
+      message:
+        "Faltan datos obligatorios (fechas, cliente o vehículos) para registrar la flota.",
+    });
+  }
+
+  const fecha_desde_contrato_parseada = formatearFechaISO(fecha_desde_contrato);
+  const fecha_hasta_contrato_parseada = formatearFechaISO(fecha_hasta_contrato);
+
+  try {
+    const estadoCliente = await verificarCliente(id_cliente);
+    if (estadoCliente?.length) {
+      return res.send({ status: false, message: estadoCliente });
+    }
+  } catch (error) {
+    const { body } = handleError(error, "Estado del cliente", acciones.get);
+    return res.send(body);
+  }
+
+  let transaction_giama_renting;
+  try {
+    transaction_giama_renting = await giama_renting.transaction();
+
+    for (let i = 0; i < vehiculos_flota.length; i++) {
+      const id_vehiculo = vehiculos_flota[i];
+
+      const resultVehiculo = await giama_renting.query(
+        "SELECT v.fecha_venta, v.dominio, v.dominio_provisorio FROM vehiculos v WHERE v.id = ?",
+        {
+          type: QueryTypes.SELECT,
+          replacements: [id_vehiculo],
+          transaction: transaction_giama_renting,
+        },
+      );
+
+      if (!resultVehiculo.length) {
+        throw new Error(`No se encontró el vehículo ID ${id_vehiculo}.`);
+      }
+
+      if (resultVehiculo[0]["fecha_venta"]) {
+        throw new Error(`El vehículo ID ${id_vehiculo} se encuentra vendido.`);
+      }
+
+      const dominio =
+        resultVehiculo[0]["dominio"] ||
+        resultVehiculo[0]["dominio_provisorio"] ||
+        "SIN DOMINIO";
+
+      const resultContratos = await giama_renting.query(
+        "SELECT fecha_desde, fecha_hasta FROM contratos_alquiler WHERE id_vehiculo = ?",
+        {
+          type: QueryTypes.SELECT,
+          replacements: [id_vehiculo],
+          transaction: transaction_giama_renting,
+        },
+      );
+
+      const parseDate = (str) => new Date(str);
+      const nuevaDesde = parseDate(fecha_desde_contrato);
+      const nuevaHasta = parseDate(fecha_hasta_contrato);
+
+      const hayConflicto = resultContratos.some(
+        ({ fecha_desde, fecha_hasta }) => {
+          const desdeExistente = parseDate(fecha_desde);
+          const hastaExistente = parseDate(fecha_hasta);
+          return nuevaDesde <= hastaExistente && desdeExistente <= nuevaHasta;
+        },
+      );
+
+      if (hayConflicto) {
+        throw new Error(
+          `El vehículo ${dominio} ya tiene un contrato en las fechas seleccionadas.`,
+        );
+      }
+
+      await giama_renting.query(
+        "INSERT INTO contratos_alquiler (id_vehiculo, id_cliente, fecha_desde, fecha_hasta, hora_desde, hora_hasta, deposito_garantia, fecha_contrato) VALUES (?,?,?,?,?,?,?,?)",
+        {
+          type: QueryTypes.INSERT,
+          replacements: [
+            id_vehiculo,
+            id_cliente,
+            fecha_desde_contrato_parseada,
+            fecha_hasta_contrato_parseada,
+            req.body.hora_desde_contrato || "00:00:00",
+            req.body.hora_hasta_contrato || "00:00:00",
+            0, // deposito_garantia = 0 para flotas
+            formatearFechaISO(new Date()), // fecha_contrato
+          ],
+          transaction: transaction_giama_renting,
+        },
+      );
+
+      await giama_renting.query(
+        "UPDATE vehiculos SET estado_actual = 2 WHERE id = ?",
+        {
+          type: QueryTypes.UPDATE,
+          replacements: [id_vehiculo],
+          transaction: transaction_giama_renting,
+        },
+      );
+    }
+
+    await transaction_giama_renting.commit();
+
+    return res.send({
+      status: true,
+      message:
+        "Contratos de flota registrados exitosamente (sin alquiler ni factura).",
+    });
+  } catch (error) {
+    console.log("Error en postContratoFlotaSinAlquiler:", error);
+
+    if (transaction_giama_renting && !transaction_giama_renting.finished) {
+      await transaction_giama_renting.rollback();
+    }
+
+    return res.send({
+      status: false,
+      message:
+        error.message || "Error al generar contratos de flota sin alquiler",
+    });
+  }
+};
+
 export const postContratoFlota = async (req, res) => {
+  if (Number(req.body.ingresa_alquiler ?? 1) === 0) {
+    return await postContratoFlotaSinAlquiler(req, res);
+  }
+
   const {
     id_cliente,
     vehiculos_flota,
@@ -3376,8 +3520,19 @@ export const renovacionContratoFlota = async (req, res) => {
     usuario,
   } = req.body;
 
+  const alquileresIdsValidos = Array.isArray(alquileres_ids)
+    ? alquileres_ids.filter(Boolean)
+    : [];
+
+  if (!id_alquiler && !alquileresIdsValidos.length) {
+    return res.send({
+      status: false,
+      message:
+        "No se puede renovar la flota porque el contrato fue dado de alta sin un alquiler previo.",
+    });
+  }
+
   if (
-    !id_alquiler ||
     !fecha_desde_nuevo ||
     !fecha_hasta_nuevo ||
     !importe_total_nuevo
@@ -3404,7 +3559,11 @@ export const renovacionContratoFlota = async (req, res) => {
       "SELECT nro_asiento, id_cliente FROM alquileres WHERE id = ?",
       {
         type: QueryTypes.SELECT,
-        replacements: [alquileres_ids && alquileres_ids.length > 0 ? alquileres_ids[0] : id_alquiler],
+        replacements: [
+          alquileresIdsValidos.length > 0
+            ? alquileresIdsValidos[0]
+            : id_alquiler,
+        ],
         transaction: transaction_giama_renting,
       },
     );
@@ -3415,7 +3574,7 @@ export const renovacionContratoFlota = async (req, res) => {
 
     let alquileresFlota;
 
-    if (alquileres_ids && alquileres_ids.length > 0) {
+    if (alquileresIdsValidos.length > 0) {
       // 2. Traer TODOS los alquileres especificados desde el frontend (ideal para contratos viejos sin mismo nro_asiento)
       alquileresFlota = await giama_renting.query(
         `SELECT a.id, a.id_vehiculo, a.id_contrato,
@@ -3428,7 +3587,7 @@ export const renovacionContratoFlota = async (req, res) => {
          WHERE a.id IN (?)`,
         {
           type: QueryTypes.SELECT,
-          replacements: [alquileres_ids],
+          replacements: [alquileresIdsValidos],
           transaction: transaction_giama_renting,
         },
       );
