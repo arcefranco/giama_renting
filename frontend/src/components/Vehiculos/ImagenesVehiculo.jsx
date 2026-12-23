@@ -17,7 +17,13 @@ const ImagenesVehiculo = () => {
   const { id } = useParams();
   const dispatch = useDispatch();
   const { isError, isSuccess, isLoading, message, vehiculo, imagenes } = useSelector(state => state.vehiculosReducer);
-  const { modelos } = useSelector(state => state.generalesReducer)
+  const { modelos } = useSelector(state => state.generalesReducer);
+  const { roles } = useSelector(state => state.loginReducer);
+  const userRoles = String(roles || "")
+    .split(",")
+    .map((r) => r.trim())
+    .filter(Boolean);
+  const canDeleteArchivos = userRoles.includes("1") || userRoles.includes("4");
   useEffect(() => {
     Promise.all([
       dispatch(getImagenesVehiculos({ id: id })),
@@ -42,7 +48,7 @@ const ImagenesVehiculo = () => {
       // Luego actualizá tu estado o hacé refetch de las imágenes
     } catch (err) {
       console.error(err);
-      alert('Error al eliminar el archivo');
+      toast.error('Error al eliminar el archivo');
     }
   };
   const handleDeleteClick = (imagen) => {
@@ -107,12 +113,14 @@ const ImagenesVehiculo = () => {
                   />
                 )}
 
-                <button
-                  className={styles.removeBtn}
-                  onClick={() => handleDeleteClick(img["key"])}
-                >
-                  ×
-                </button>
+                {canDeleteArchivos && (
+                  <button
+                    className={styles.removeBtn}
+                    onClick={() => handleDeleteClick(img["key"])}
+                  >
+                    ×
+                  </button>
+                )}
 
                 <div className={styles.info}>
                   <p>{img.key.split('/').pop()}</p>

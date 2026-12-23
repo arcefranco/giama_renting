@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useDispatch } from "react-redux";
-import { postImagenesVehiculo } from "../../reducers/Vehiculos/vehiculosSlice";
+import { toast } from "react-toastify";
 import styles from "./ImageUploader.module.css";
 
 const ImageUploader = ({ idVehiculo, dispatchAction }) => {
@@ -18,7 +18,9 @@ const ImageUploader = ({ idVehiculo, dispatchAction }) => {
     for (const archivo of archivosSeleccionados) {
       const extension = archivo.name.split('.').pop().toLowerCase();
       if (!extensionesValidas.includes(extension)) {
-        alert(`El archivo ${archivo.name} no es válido. Extensiones permitidas: ${extensionesValidas.join(", ")}`);
+        toast.warning(
+          `El archivo ${archivo.name} no es válido. Extensiones permitidas: ${extensionesValidas.join(", ")}`
+        );
       } else {
         archivosValidos.push(archivo);
       }
@@ -29,7 +31,7 @@ const ImageUploader = ({ idVehiculo, dispatchAction }) => {
 
   const subirImagenes = async () => {
     if (imagenes.length === 0) {
-      alert("No hay imágenes para subir.");
+      toast.warning("Seleccioná al menos un archivo para subir.");
       return;
     }
 

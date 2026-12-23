@@ -34,7 +34,7 @@ import {
 } from "../controllers/vehiculosController.js";
 import { upload } from "../middlewares/upload.js";
 import { auth } from "../middlewares/auth.js";
-import { authorizeAdmin } from "../middlewares/roles.js";
+import { authorizeAdmin, authorizeRoles } from "../middlewares/roles.js";
 
 
 const vehiculosRouter = Router();
@@ -97,7 +97,7 @@ vehiculosRouter.post("/getAllAlquileresPeriodo", auth, getAllAlquileresPeriodo);
 vehiculosRouter.get("/getAllAmortizaciones", auth, getAllAmortizaciones); */
 
 vehiculosRouter.post("/getImagenesVehiculos", auth, getImagenesVehiculos);
-vehiculosRouter.post("/eliminarImagenes", auth, eliminarImagenes);
+vehiculosRouter.post("/eliminarImagenes", auth, authorizeRoles("4"), eliminarImagenes);
 vehiculosRouter.post(
   "/updateVehiculo",
   auth,
