@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import DataGrid, { Column, Scrolling, Export, SearchPanel, FilterRow, HeaderFilter, Paging } from "devextreme-react/data-grid"
 import { getClientes } from '../../reducers/Clientes/clientesSlice';
@@ -15,8 +15,11 @@ import { useToastFeedback } from '../../customHooks/useToastFeedback.jsx';
 import { reset } from '../../reducers/Costos/costosSlice.js';
 import ReportHeader from '../ReportHeader/ReportHeader';
 import TableActionButton from '../TableActionButton/TableActionButton';
+import ObservacionesClienteModal from './ObservacionesClienteModal/ObservacionesClienteModal';
 const ReporteClientes = () => {
   const dispatch = useDispatch();
+  const [modalObservacionesOpen, setModalObservacionesOpen] = useState(false);
+  const [clienteSeleccionado, setClienteSeleccionado] = useState(null);
   useEffect(() => {
     Promise.all([
       dispatch(getClientes()),
@@ -91,6 +94,20 @@ const ReporteClientes = () => {
       return valor;
     }
   }
+  const handleOpenObservaciones = (clienteData) => {
+    setClienteSeleccionado(clienteData);
+    setModalObservacionesOpen(true);
+  };
+  const renderObservacionesCell = (data) => {
+    return (
+      <TableActionButton
+        variant="neutral"
+        onClick={() => handleOpenObservaciones(data.data)}
+      >
+        Observaciones
+      </TableActionButton>
+    );
+  };
   const renderCtaCteCell = (data) => {
     if (!userRoles.includes("1") && !userRoles.includes("2")) return null;
     return (
@@ -222,6 +239,7 @@ const ReporteClientes = () => {
         <Column dataField="usuario_alta" caption="Usuario alta" width={200} />
         <Column dataField="usuario_ultima_modificacion" caption="Últ. mod. por" width={150} />
         <Column dataField="fecha_ultima_modificacion" cellRender={renderFechaHora} alignment="center" caption="Fecha últ. mod." width={150} />
+        <Column dataField="id" caption="" name="observacionesBtn" width={115} alignment="center" cellRender={renderObservacionesCell} />
         <Column dataField="id" caption="" name="btn1" width={100} alignment="center" cellRender={renderCtaCteCell} />
         <Column dataField="id" caption="" name="btn2" width={100} alignment="center" cellRender={renderImagenesCell} />
         <Column dataField="id" width={100} name="btn3" caption="" alignment="center" cellRender={renderModificarCell} />
@@ -234,6 +252,11 @@ const ReporteClientes = () => {
           cellRender={renderImprimirCell}
         />
       </DataGrid>
+      <ObservacionesClienteModal
+        isOpen={modalObservacionesOpen}
+        onClose={() => setModalObservacionesOpen(false)}
+        cliente={clienteSeleccionado}
+      />
     </div>
   )
 }

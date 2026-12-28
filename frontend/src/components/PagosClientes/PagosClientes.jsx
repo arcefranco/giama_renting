@@ -26,7 +26,8 @@ export const PagosClientes = () => {
     const { id } = useParams();
     const [opcionesClientes, setOpcionesClientes] = useState([])
     const { username, roles } = useSelector((state) => state.loginReducer)
-    const userRoles = roles ? roles.split(",") : [];
+    const userRoles = roles ? roles.split(",").map((r) => r.trim()) : [];
+    const canModifyCtaCte = userRoles.includes("1") || userRoles.includes("2");
     const { formasDeCobro } = useSelector((state) => state.generalesReducer)
     const [form, setForm] = useState({
         id_cliente: id ? id : '',
@@ -480,7 +481,7 @@ export const PagosClientes = () => {
             )
         }
 
-        if (isDeposito && row.debe > 0 && saldoGarantia > 0) {
+        if (canModifyCtaCte && isDeposito && row.debe > 0 && saldoGarantia > 0) {
             return (
                 <TableActionButton
                     variant="success"
@@ -498,7 +499,7 @@ export const PagosClientes = () => {
             )
         }
 
-        if (userRoles.includes("1") || userRoles.includes("2")) {
+        if (canModifyCtaCte) {
             if (row.tipo == 6) {
                 return (
                     <TableActionButton
@@ -750,15 +751,17 @@ export const PagosClientes = () => {
                         </svg>
                         Actualizar
                     </button>
-                    <button
-                        onClick={openModal}
-                        className={styles.refreshButton}
-                        style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: 0, height: "38px", boxSizing: "border-box" }}
-                    >
-                        <span style={{ fontSize: "16px", lineHeight: 1, fontWeight: 400 }}>+</span>
-                        Alta de cobro
-                    </button>
-                    {(userRoles.includes("1") || userRoles.includes("2")) && Boolean(id || form.id_cliente) && (
+                    {canModifyCtaCte && (
+                        <button
+                            onClick={openModal}
+                            className={styles.refreshButton}
+                            style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: 0, height: "38px", boxSizing: "border-box" }}
+                        >
+                            <span style={{ fontSize: "16px", lineHeight: 1, fontWeight: 400 }}>+</span>
+                            Alta de cobro
+                        </button>
+                    )}
+                    {canModifyCtaCte && Boolean(id || form.id_cliente) && (
                         <button
                             onClick={openModalDevolucionSaldo}
                             className={styles.refreshButton}
@@ -883,7 +886,7 @@ export const PagosClientes = () => {
                 </label>
             </div>
 
-            {isModalOpen && (
+            {canModifyCtaCte && isModalOpen && (
                 <div
                     onClick={e => e.target === e.currentTarget && closeModal()}
                     style={{
@@ -1080,7 +1083,7 @@ export const PagosClientes = () => {
                 </div>
             )}
 
-            {isModalDevolucionOpen && (
+            {canModifyCtaCte && isModalDevolucionOpen && (
                 <div
                     onClick={e => e.target === e.currentTarget && closeModal()}
                     style={{

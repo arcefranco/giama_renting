@@ -26,9 +26,15 @@ import {
   anularRemito,
   getFacturaVentaVehiculo,
   anularFacturaVentaVehiculo,
+  getProximoNroContratoComodato,
+  getConcesionarios,
+  postConcesionario,
+  toggleBloqueoConcesionario,
+  deleteConcesionario,
 } from "../controllers/vehiculosController.js";
 import { upload } from "../middlewares/upload.js";
 import { auth } from "../middlewares/auth.js";
+import { authorizeAdmin, authorizeRoles } from "../middlewares/roles.js";
 
 
 const vehiculosRouter = Router();
@@ -56,6 +62,24 @@ vehiculosRouter.post(
   upload.array("images"),
   postVehiculo
 );
+vehiculosRouter.get(
+  "/proximo-nro-comodato",
+  auth,
+  getProximoNroContratoComodato
+);
+vehiculosRouter.get("/concesionarios", auth, getConcesionarios);
+vehiculosRouter.post("/concesionarios", auth, postConcesionario);
+vehiculosRouter.patch(
+  "/concesionarios/:id/bloquear",
+  auth,
+  toggleBloqueoConcesionario
+);
+vehiculosRouter.delete(
+  "/concesionarios/:id",
+  auth,
+  authorizeAdmin(),
+  deleteConcesionario
+);
 vehiculosRouter.post(
   "/postImagenesVehiculo",
   auth,
@@ -73,7 +97,7 @@ vehiculosRouter.post("/getAllAlquileresPeriodo", auth, getAllAlquileresPeriodo);
 vehiculosRouter.get("/getAllAmortizaciones", auth, getAllAmortizaciones); */
 
 vehiculosRouter.post("/getImagenesVehiculos", auth, getImagenesVehiculos);
-vehiculosRouter.post("/eliminarImagenes", auth, eliminarImagenes);
+vehiculosRouter.post("/eliminarImagenes", auth, authorizeRoles("4"), eliminarImagenes);
 vehiculosRouter.post(
   "/updateVehiculo",
   auth,

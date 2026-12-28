@@ -337,9 +337,222 @@ import { registrarAnulacion } from "../../helpers/registrarAnulacion.js";
 }; */
 
 /* FUNCION AUXILIAR */
+export const getConcesionarios = async (req, res) => {
+  try {
+    const rows = await giama_renting.query(
+      "SELECT id, nombre, activo FROM concesionarios ORDER BY nombre ASC",
+      { type: QueryTypes.SELECT }
+    );
+    return res.send(rows);
+  } catch (error) {
+    console.error("Error en getConcesionarios:", error);
+    const { body } = handleError(error, "concesionarios", acciones.get);
+    return res.send(body);
+  }
+};
+
+export const postConcesionario = async (req, res) => {
+  const nombre = String(req.body?.nombre || "").trim();
+  if (!nombre) {
+    return res.send({
+      status: false,
+      message: "Debe ingresar el nombre del concesionario",
+    });
+  }
+
+  try {
+    const existente = await giama_renting.query(
+      "SELECT id, nombre FROM concesionarios WHERE LOWER(TRIM(nombre)) = LOWER(?)",
+      {
+        replacements: [nombre],
+        type: QueryTypes.SELECT,
+      }
+    );
+
+    if (existente.length > 0) {
+      return res.send({
+        status: false,
+        message: "Ya existe un concesionario con ese nombre",
+      });
+    }
+
+    const [insertId] = await giama_renting.query(
+      "INSERT INTO concesionarios (nombre, activo) VALUES (?, 1)",
+      {
+        replacements: [nombre],
+        type: QueryTypes.INSERT,
+      }
+    );
+
+    return res.send({
+      status: true,
+      data: { id: insertId, nombre, activo: 1 },
+      message: "Concesionario agregado con éxito",
+    });
+  } catch (error) {
+    console.error("Error en postConcesionario:", error);
+    const { body } = handleError(error, "concesionario", acciones.post);
+    return res.send(body);
+  }
+};
+
+export const toggleBloqueoConcesionario = async (req, res) => {
+  const id = Number(req.params?.id || req.body?.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.send({
+      status: false,
+      message: "ID de concesionario inválido",
+    });
+  }
+
+  try {
+    const rows = await giama_renting.query(
+      "SELECT id, nombre, activo FROM concesionarios WHERE id = ?",
+      { replacements: [id], type: QueryTypes.SELECT }
+    );
+    if (!rows.length) {
+      return res.send({
+        status: false,
+        message: "Concesionario no encontrado",
+      });
+    }
+
+    const nuevoActivo = Number(rows[0].activo) === 1 ? 0 : 1;
+    await giama_renting.query(
+      "UPDATE concesionarios SET activo = ? WHERE id = ?",
+      { replacements: [nuevoActivo, id], type: QueryTypes.UPDATE }
+    );
+
+    return res.send({
+      status: true,
+      data: { id, activo: nuevoActivo },
+      message: nuevoActivo === 1
+        ? "Concesionario desbloqueado con éxito"
+        : "Concesionario bloqueado con éxito",
+    });
+  } catch (error) {
+    console.error("Error en toggleBloqueoConcesionario:", error);
+    const { body } = handleError(error, "concesionario", acciones.update);
+    return res.send(body);
+  }
+};
+
+export const deleteConcesionario = async (req, res) => {
+  const id = Number(req.params?.id || req.body?.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.send({
+      status: false,
+      message: "ID de concesionario inválido",
+    });
+  }
+
+  try {
+    const rows = await giama_renting.query(
+      "SELECT id FROM concesionarios WHERE id = ?",
+      { replacements: [id], type: QueryTypes.SELECT }
+    );
+    if (!rows.length) {
+      return res.send({
+        status: false,
+        message: "Concesionario no encontrado",
+      });
+    }
+
+    const [uso] = await giama_renting.query(
+      "SELECT COUNT(*) AS total FROM vehiculos WHERE concesionaria_comodato = ?",
+      { replacements: [id], type: QueryTypes.SELECT }
+    );
+
+    if (Number(uso?.total) > 0) {
+      return res.send({
+        status: false,
+        message:
+          "No se puede eliminar porque tiene vehículos en comodato asociados. Puede bloquearlo en su lugar.",
+      });
+    }
+
+    await giama_renting.query("DELETE FROM concesionarios WHERE id = ?", {
+      replacements: [id],
+      type: QueryTypes.DELETE,
+    });
+
+    return res.send({
+      status: true,
+      data: { id },
+      message: "Concesionario eliminado con éxito",
+    });
+  } catch (error) {
+    console.error("Error en deleteConcesionario:", error);
+    const { body } = handleError(error, "concesionario", acciones.delete);
+    return res.send(body);
+  }
+};
+
+export const calcularProximoNroComodato = (contratos = []) => {
+  let maxNum = 0;
+
+  for (const raw of contratos) {
+    const num = Number(raw);
+    if (Number.isInteger(num) && num > maxNum) {
+      maxNum = num;
+    }
+  }
+
+  return maxNum + 1;
+};
+
+export const getProximoNroContratoComodato = async (req, res) => {
+  try {
+    const concesionariaId = Number(req.query?.concesionaria);
+    let rows = [];
+
+    if (Number.isInteger(concesionariaId) && concesionariaId > 0) {
+      rows = await giama_renting.query(
+        `SELECT nro_contrato_comodato
+         FROM vehiculos
+         WHERE tipo_ingreso = 'COMODATO'
+           AND nro_contrato_comodato IS NOT NULL
+           AND concesionaria_comodato = ?`,
+        {
+          replacements: [concesionariaId],
+          type: QueryTypes.SELECT,
+        }
+      );
+    } else {
+      rows = await giama_renting.query(
+        `SELECT nro_contrato_comodato
+         FROM vehiculos
+         WHERE tipo_ingreso = 'COMODATO'
+           AND nro_contrato_comodato IS NOT NULL`,
+        {
+          type: QueryTypes.SELECT,
+        }
+      );
+    }
+
+    const proximoNro = calcularProximoNroComodato(
+      rows.map((r) => r.nro_contrato_comodato)
+    );
+
+    return res.send({
+      status: true,
+      proximo_nro: proximoNro,
+    });
+  } catch (error) {
+    console.error("Error en getProximoNroContratoComodato:", error);
+    const { body } = handleError(error, "próximo número de comodato", acciones.get);
+    return res.send(body);
+  }
+};
+
 export const insertVehiculo = async (req) => {
   const {
     modelo,
+    tipo_ingreso,
+    concesionaria_comodato,
+    nro_contrato_comodato,
+    dominio,
+    estado_actual,
     fecha_factura,
     cuenta_contable,
     cuenta_secundaria,
@@ -371,6 +584,155 @@ export const insertVehiculo = async (req) => {
     importe_tasa_IVA,
     importe_total,
   } = req.body;
+
+  const tipoIngresoNormalizado = String(tipo_ingreso || "COMPRA")
+    .trim()
+    .toUpperCase();
+  if (
+    tipoIngresoNormalizado !== "COMPRA" &&
+    tipoIngresoNormalizado !== "COMODATO"
+  ) {
+    return {
+      status: false,
+      message: "El tipo de ingreso debe ser COMPRA o COMODATO",
+    };
+  }
+  const esComodato = tipoIngresoNormalizado === "COMODATO";
+
+  if (esComodato) {
+    const camposObligatoriosComodato = [
+      "modelo",
+      "sucursal",
+      "concesionaria_comodato",
+      "nro_contrato_comodato",
+    ];
+    const mensajeErrorComodato = validarCamposObligatorios(
+      req.body,
+      camposObligatoriosComodato,
+      "vehículo en comodato"
+    );
+    if (mensajeErrorComodato) {
+      return { status: false, message: mensajeErrorComodato };
+    }
+
+    const concesionariaId = Number(concesionaria_comodato);
+    const nroContratoNum = Number(nro_contrato_comodato);
+    if (
+      !Number.isInteger(concesionariaId) ||
+      concesionariaId <= 0 ||
+      !Number.isInteger(nroContratoNum) ||
+      nroContratoNum <= 0
+    ) {
+      return {
+        status: false,
+        message:
+          "Debe seleccionar un concesionario válido y un número de contrato de comodato válido (entero mayor a 0)",
+      };
+    }
+
+    const estadoSolicitado =
+      estado_actual !== undefined &&
+      estado_actual !== null &&
+      estado_actual !== ""
+        ? Number(estado_actual)
+        : 6;
+    if (
+      Number.isNaN(estadoSolicitado) ||
+      [5, 9, 10, 11].includes(estadoSolicitado)
+    ) {
+      return {
+        status: false,
+        message:
+          "El estado inicial seleccionado no es válido para un vehículo en comodato",
+      };
+    }
+
+    const dominioLimpio =
+      dominio && String(dominio).trim()
+        ? String(dominio).trim().toUpperCase()
+        : null;
+
+    const esMasiva = Boolean(importacion_masiva);
+    const txGiama = transaction_1 || (await giama_renting.transaction());
+    let insertedComodatoId;
+
+    try {
+      const result = await giama_renting.query(
+        `INSERT INTO vehiculos (
+          modelo, fecha_ingreso, precio_inicial, dominio, nro_chasis, nro_motor,
+          kilometros_iniciales, kilometros_actuales, fecha_medicion_km,
+          meses_amortizacion, color, sucursal, ubicacion,
+          nro_factura_compra, tipo_ingreso, concesionaria_comodato, nro_contrato_comodato,
+          estado_actual, usuario_ultima_modificacion, observaciones
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        {
+          type: QueryTypes.INSERT,
+          replacements: [
+            modelo,
+            fecha_ingreso ? fecha_ingreso : getTodayDate(),
+            0,
+            dominioLimpio,
+            nro_chasis || null,
+            nro_motor || null,
+            kilometros || 0,
+            kilometros || 0,
+            fecha_medicion_km || null,
+            0,
+            color ? color : null,
+            sucursal,
+            ubicacion || null,
+            null,
+            "COMODATO",
+            concesionariaId,
+            nroContratoNum,
+            estadoSolicitado,
+            usuario || null,
+            observaciones || null,
+          ],
+          transaction: txGiama,
+        }
+      );
+      insertedComodatoId = result[0];
+    } catch (error) {
+      console.log(error);
+      await txGiama.rollback();
+      const { body } = handleError(error, "vehículo", acciones.post);
+      return body;
+    }
+
+    if (!esMasiva && Array.isArray(req.files) && req.files.length > 0) {
+      const folderPath = `giama_renting/vehiculos/${insertedComodatoId}`;
+      for (const file of req.files) {
+        const key = `${folderPath}/${uuidv4()}_${file.originalname}`;
+        const command = new PutObjectCommand({
+          Bucket: "giama-bucket",
+          Key: key,
+          Body: file.buffer,
+          ContentType: file.mimetype,
+        });
+        try {
+          await s3.send(command);
+        } catch (err) {
+          await txGiama.rollback();
+          console.error("Error al subir imagen:", err);
+          return {
+            status: false,
+            message: "Error al guardar las imágenes del vehículo",
+          };
+        }
+      }
+    }
+
+    if (!esMasiva && !transaction_1) {
+      await txGiama.commit();
+    }
+
+    return {
+      status: true,
+      id: insertedComodatoId,
+      message: "El vehículo en comodato ha sido cargado con éxito",
+    };
+  }
   let cuentaRODN;
   let cuentaRDN2;
   let cuentaIC21;
@@ -829,11 +1191,13 @@ export const getVehiculos = async (req, res) => {
     const resultado = await giama_renting.query(
       `SELECT 
   vehiculos.*, 
+  conc.nombre AS concesionaria_comodato_nombre,
   (IFNULL(alq.id_vehiculo, 0) <> 0) AS vehiculo_alquilado,
   (IFNULL(con.id_vehiculo, 0) <> 0) AS vehiculo_reservado,
   CONCAT(cli.nombre, ' ', cli.apellido) AS chofer_actual,
   cli.razon_social
 FROM vehiculos
+LEFT JOIN concesionarios conc ON vehiculos.concesionaria_comodato = conc.id
 LEFT JOIN (
   SELECT a.id_vehiculo
   FROM alquileres a
@@ -871,9 +1235,11 @@ export const getVehiculosById = async (req, res) => {
       const resultado = await giama_renting.query(
         `SELECT 
       vehiculos.*, 
+      conc.nombre AS concesionaria_comodato_nombre,
       (IFNULL(alq.id_vehiculo, 0) <> 0) AS vehiculo_alquilado,
       (IFNULL(con.id_vehiculo, 0) <> 0) AS vehiculo_reservado
    FROM vehiculos
+   LEFT JOIN concesionarios conc ON vehiculos.concesionaria_comodato = conc.id
    LEFT JOIN (
      SELECT id_vehiculo 
      FROM alquileres 
@@ -1059,7 +1425,9 @@ export const updateVehiculo = async (req, res) => {
     cubre_asiento,
     usuario,
     observaciones,
-    facturaVentaData
+    facturaVentaData,
+    concesionaria_comodato,
+    nro_contrato_comodato
   } = req.body;
   let vehiculoAnterior;
   let fechaDePreparacion;
@@ -1084,6 +1452,33 @@ export const updateVehiculo = async (req, res) => {
   );
   if (validationVehiculoAnterior) {
     return res.send(validationVehiculoAnterior);
+  }
+
+  const esComodato =
+    String(vehiculoAnterior[0]["tipo_ingreso"] || "COMPRA").toUpperCase() ===
+    "COMODATO";
+
+  if (esComodato) {
+    if (
+      fecha_inicio_amortizacion &&
+      String(fecha_inicio_amortizacion).trim() !== ""
+    ) {
+      return res.send({
+        status: false,
+        message: "Un vehículo en comodato no se amortiza.",
+      });
+    }
+    if (
+      meses_amortizacion !== undefined &&
+      meses_amortizacion !== null &&
+      meses_amortizacion !== "" &&
+      Number(meses_amortizacion) > 0
+    ) {
+      return res.send({
+        status: false,
+        message: "Un vehículo en comodato no se amortiza.",
+      });
+    }
   }
 
   //PERMISOS ESPECIFICOS
@@ -1114,7 +1509,19 @@ export const updateVehiculo = async (req, res) => {
     checkPermisoFinanzas(color, vehiculoAnterior[0]["color"], "color") ||
     checkPermisoFinanzas(observaciones, vehiculoAnterior[0]["observaciones"], "observaciones") ||
     checkPermisoFinanzas(dominio, vehiculoAnterior[0]["dominio"], "dominio") ||
-    checkPermisoFinanzas(dominio_provisorio, vehiculoAnterior[0]["dominio_provisorio"], "dominio provisorio");
+    checkPermisoFinanzas(dominio_provisorio, vehiculoAnterior[0]["dominio_provisorio"], "dominio provisorio") ||
+    (esComodato
+      ? checkPermisoFinanzas(
+          concesionaria_comodato,
+          vehiculoAnterior[0]["concesionaria_comodato"],
+          "concesionaria de comodato"
+        ) ||
+        checkPermisoFinanzas(
+          nro_contrato_comodato,
+          vehiculoAnterior[0]["nro_contrato_comodato"],
+          "número de contrato de comodato"
+        )
+      : null);
 
   if (errGen) return res.send(errGen);
 
@@ -1147,6 +1554,13 @@ export const updateVehiculo = async (req, res) => {
       : estadoAnterior;
   const esVendidoFacturadoAnterior =
     estadoAnterior === 11 || Boolean(vehiculoAnterior[0]["fecha_venta"]);
+
+  if (esComodato && ([5, 9, 10, 11].includes(estadoNuevo) || Boolean(facturaVentaData))) {
+    return res.send({
+      status: false,
+      message: "No se puede vender ni facturar un vehículo ingresado en comodato."
+    });
+  }
 
   if (esVendidoFacturadoAnterior && estadoNuevo !== estadoAnterior) {
     return res.send({
@@ -1207,7 +1621,9 @@ export const updateVehiculo = async (req, res) => {
     fechaDePreparacion = vehiculoAnterior[0]["fecha_preparacion"];
   }
 
-  if (
+  if (esComodato) {
+    fechaDeAmortizacion = null;
+  } else if (
     !vehiculoAnterior[0]["fecha_inicio_amortizacion"] &&
     fecha_inicio_amortizacion
   ) {
@@ -1217,6 +1633,8 @@ export const updateVehiculo = async (req, res) => {
   } else {
     fechaDeAmortizacion = null;
   }
+
+  const mesesAmortizacionFinal = esComodato ? 0 : meses_amortizacion;
 
   let fechaVenta = vehiculoAnterior[0]["fecha_venta"] || null;
   let precioVenta = vehiculoAnterior[0]["precio_venta"] || null;
@@ -1236,7 +1654,14 @@ export const updateVehiculo = async (req, res) => {
   }
   if (estado) {
     const [estadoNuevoInfo] = await giama_renting.query("SELECT nombre FROM estados_vehiculos WHERE id = ?", { replacements: [estado], type: QueryTypes.SELECT });
-    if (estadoNuevoInfo && (estadoNuevoInfo.nombre === 'Cobrado DT' || estadoNuevoInfo.nombre === 'Reservado venta')) {
+    if (
+      estadoNuevoInfo &&
+      (estadoNuevoInfo.nombre === 'Cobrado DT' ||
+        estadoNuevoInfo.nombre === 'Reservado venta' ||
+        estadoNuevoInfo.nombre === 'Devuelto comodato')
+    ) {
+      activo = 0;
+    } else if (Number(estado) === 12) {
       activo = 0;
     }
   }
@@ -1265,6 +1690,10 @@ export const updateVehiculo = async (req, res) => {
       }
     }
 
+    const comodatoUpdateClause = esComodato
+      ? `, concesionaria_comodato = :concesionaria_comodato, nro_contrato_comodato = :nro_contrato_comodato`
+      : "";
+
     await giama_renting.query(
       `UPDATE vehiculos SET  dominio = :dominio, dominio_provisorio = :dominio_provisorio, nro_chasis = :nro_chasis, nro_motor = :nro_motor,
         kilometros_actuales = :kilometros, fecha_medicion_km = :fecha_medicion_km, proveedor_gps = :proveedor_gps, nro_serie_gps = :nro_serie_gps,
@@ -1272,7 +1701,7 @@ export const updateVehiculo = async (req, res) => {
         calcomania = :calcomania, gnc = :gnc, fecha_preparacion = :fechaDePreparacion, 
         fecha_inicio_amortizacion = :fechaDeAmortizacion, sucursal = :sucursal, ubicacion = :ubicacion, estado_actual = :estado,
         polarizado = :polarizado, cubre_asiento = :cubre_asiento, activo = :activo, fecha_venta = :fechaVenta, precio_venta = :precioVenta,
-        usuario_ultima_modificacion = :usuario, observaciones = :observaciones
+        usuario_ultima_modificacion = :usuario, observaciones = :observaciones${comodatoUpdateClause}
         WHERE id = :id`,
       {
         type: QueryTypes.UPDATE,
@@ -1286,7 +1715,7 @@ export const updateVehiculo = async (req, res) => {
           proveedor_gps: proveedor_gps ? proveedor_gps : null,
           nro_serie_gps: nro_serie_gps ? nro_serie_gps : null,
           dispositivo: dispositivo ? dispositivo : null,
-          meses_amortizacion,
+          meses_amortizacion: mesesAmortizacionFinal,
           color,
           calcomania,
           gnc,
@@ -1302,6 +1731,18 @@ export const updateVehiculo = async (req, res) => {
           precioVenta: precioVenta ? precioVenta : null,
           usuario,
           observaciones: observaciones ? observaciones : null,
+          ...(esComodato
+            ? {
+                concesionaria_comodato:
+                  concesionaria_comodato !== undefined && concesionaria_comodato !== ""
+                    ? Number(concesionaria_comodato)
+                    : vehiculoAnterior[0]["concesionaria_comodato"],
+                nro_contrato_comodato:
+                  nro_contrato_comodato !== undefined && nro_contrato_comodato !== ""
+                    ? Number(nro_contrato_comodato)
+                    : vehiculoAnterior[0]["nro_contrato_comodato"],
+              }
+            : {}),
           id,
         },
         transaction: transaction_giama_renting
@@ -1427,6 +1868,7 @@ export const getCostoNetoVehiculo = async (req, res) => {
     SELECT
       v.id AS id_vehiculo,
       v.precio_inicial,
+      v.tipo_ingreso,
       COALESCE(SUM(ci.importe_neto), 0) AS importe_neto
     FROM vehiculos v
     LEFT JOIN costos_ingresos ci 
@@ -1445,10 +1887,13 @@ export const getCostoNetoVehiculo = async (req, res) => {
     if (!result.length) {
       return res.send({ costo_neto_total: 0 });
     }
+    if (String(result[0]["tipo_ingreso"] || "COMPRA").toUpperCase() === "COMODATO") {
+      return res.send({ costo_neto_total: 0 });
+    }
     precio_inicial = result[0]["precio_inicial"];
     sum_gastos_activables = result[0]["importe_neto"];
     console.log(precio_inicial, sum_gastos_activables)
-    precio_inicial_total = parseFloat(precio_inicial) + (parseFloat(sum_gastos_activables) * -1);
+    precio_inicial_total = (parseFloat(precio_inicial) || 0) + ((parseFloat(sum_gastos_activables) || 0) * -1);
     console.log("precio total: ", precio_inicial_total)
     return res.send({
       costo_neto_total: precio_inicial_total,
@@ -1574,6 +2019,7 @@ export const getSituacionFlota = async (req, res) => {
   COALESCE(
     CASE 
       WHEN est.nombre = 'Cobrado DT' THEN est.nombre
+      WHEN est.nombre = 'Devuelto comodato' THEN est.nombre
       WHEN est.nombre = 'Vendido Facturado' OR v.fecha_venta IS NOT NULL THEN 'Vendido Facturado'
       WHEN est.nombre IN ('Reservado venta', 'Vendido sin facturar') THEN est.nombre
       WHEN alq.id_vehiculo IS NOT NULL THEN 'alquilados'
@@ -1662,6 +2108,7 @@ export const getAmortizacion = async (req, res) => {
     result = await giama_renting.query(
       `SELECT 
   vehiculos.id, 
+  vehiculos.tipo_ingreso,
   conceptos_costos.nombre, 
   vehiculos.fecha_inicio_amortizacion,
   SUM(IFNULL(costos_ingresos.importe_neto, 0)) AS importe, 
@@ -1701,19 +2148,24 @@ ORDER BY conceptos_costos.ingreso_egreso DESC;`,
     if (validatorResult) {
       return res.send(validatorResult);
     }
-    if (!result[0]["dias_diferencia"]) {
+    if (
+      String(result[0]["tipo_ingreso"] || "COMPRA").toUpperCase() === "COMODATO" ||
+      !result[0]["dias_diferencia"] ||
+      !Number(result[0]["meses_amortizacion"]) ||
+      !Number(result[0]["dias_totales_amortizacion"])
+    ) {
       return res.send({
         amortizacion: 0,
         amortizacion_todos_movimientos: 0,
       });
     }
 
-    precio_inicial = result[0]["precio_inicial"];
-    meses_amortizacion = result[0]["meses_amortizacion"];
+    precio_inicial = parseFloat(result[0]["precio_inicial"]) || 0;
+    meses_amortizacion = Number(result[0]["meses_amortizacion"]);
     sum_gastos_activables = result.reduce((total, item) => {
-      return item.activable === 1 ? total + Math.abs(item.importe) : total;
+      return item.activable === 1 ? total + Math.abs(parseFloat(item.importe) || 0) : total;
     }, 0);
-    precio_inicial_total = parseFloat(precio_inicial) + sum_gastos_activables;
+    precio_inicial_total = precio_inicial + sum_gastos_activables;
     dias_totales_amortizacion = result[0]["dias_totales_amortizacion"];
     dias_transcurridos_amortizacion =
       result[0]["dias_transcurridos_amortizacion"];
@@ -1802,8 +2254,8 @@ export const getFichas = async (req, res) => {
 
  -- Amortización mensual
 CASE
-  -- CASO 1: periodo anterior al inicio de amortización → 0
-  WHEN :fechaFin < v.fecha_inicio_amortizacion OR v.fecha_inicio_amortizacion IS NULL THEN 0
+  -- CASO 1: comodato o periodo anterior al inicio de amortización → 0
+  WHEN v.tipo_ingreso = 'COMODATO' OR :fechaFin < v.fecha_inicio_amortizacion OR v.fecha_inicio_amortizacion IS NULL OR COALESCE(v.meses_amortizacion, 0) <= 0 THEN 0
 
   -- CASO 2: periodo incluye el mes de inicio de amortización → cálculo proporcional
   WHEN :fechaInicio <= v.fecha_inicio_amortizacion AND :fechaFin >= v.fecha_inicio_amortizacion THEN
@@ -1871,7 +2323,7 @@ LEFT JOIN (
 ) activos ON activos.id_vehiculo = v.id
 
 GROUP BY v.id, v.dominio, v.dominio_provisorio,
-         v.precio_inicial, v.meses_amortizacion,
+         v.precio_inicial, v.meses_amortizacion, v.tipo_ingreso,
          a.alquiler, a.dias_en_mes, activos.total_activables;
 `;
 
@@ -1885,13 +2337,16 @@ GROUP BY v.id, v.dominio, v.dominio_provisorio,
         v.dominio_provisorio,
         COALESCE(a.alquiler, 0) AS alquiler,
         COALESCE(a.dias_en_mes, 0) AS dias_en_mes,
-ROUND(
-  (
-    (v.precio_inicial + ROUND(ABS(COALESCE(activos.total_activables, 0)), 2)) /
-    DATEDIFF(DATE_ADD(v.fecha_inicio_amortizacion, INTERVAL v.meses_amortizacion MONTH), v.fecha_inicio_amortizacion)
-  ) * DATEDIFF(CURDATE(), v.fecha_inicio_amortizacion),
-  2
-) AS amortizacion,
+CASE
+  WHEN v.tipo_ingreso = 'COMODATO' OR v.fecha_inicio_amortizacion IS NULL OR COALESCE(v.meses_amortizacion, 0) <= 0 THEN 0
+  ELSE ROUND(
+    (
+      (v.precio_inicial + ROUND(ABS(COALESCE(activos.total_activables, 0)), 2)) /
+      DATEDIFF(DATE_ADD(v.fecha_inicio_amortizacion, INTERVAL v.meses_amortizacion MONTH), v.fecha_inicio_amortizacion)
+    ) * DATEDIFF(CURDATE(), v.fecha_inicio_amortizacion),
+    2
+  )
+END AS amortizacion,
         JSON_ARRAYAGG(JSON_OBJECT('nombre', cc.nombre, 'importe', ci.importe_neto)) AS costos_detallados
       FROM vehiculos v
       LEFT JOIN (
@@ -1910,7 +2365,7 @@ LEFT JOIN conceptos_costos cc ON cc.id = ci.id_concepto AND (cc.activable = 0 OR
         JOIN conceptos_costos cc2 ON cc2.id = ci2.id_concepto AND cc2.activable = 1
         GROUP BY ci2.id_vehiculo
       ) activos ON activos.id_vehiculo = v.id
-      GROUP BY v.id, v.dominio, v.dominio_provisorio, v.precio_inicial, v.meses_amortizacion, a.alquiler, a.dias_en_mes, activos.total_activables
+      GROUP BY v.id, v.dominio, v.dominio_provisorio, v.precio_inicial, v.meses_amortizacion, v.tipo_ingreso, a.alquiler, a.dias_en_mes, activos.total_activables
     `;
 
     const selectedQuery = filtroPorPeriodo ? queryConPeriodo : querySinPeriodo;

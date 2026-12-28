@@ -130,6 +130,10 @@
   }
 
     .refreshButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     background-color: #800000;
     color: white;
     padding: 8px 16px;
@@ -138,10 +142,16 @@
     border-radius: 6px;
     font-weight: bold;
     cursor: pointer;
-    width: 8rem;
+    width: auto;
+    min-width: 8rem;
     transition: background-color 0.3s ease;
   }
   
   .refreshButton:hover {
     background-color: #a52a2a;
+  }
+
+  .wideContainer {
+    width: 85%;
+    max-width: 1280px;
   }

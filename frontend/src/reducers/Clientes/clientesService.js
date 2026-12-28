@@ -77,6 +77,15 @@ const eliminarImagenes = async (key) => {
 const updateCliente = async (form) => {
   return postFunctionImages("clientes/updateCliente", form);
 };
+const getObservacionesCliente = async (data) => {
+  return postFunction("clientes/getObservacionesCliente", data);
+};
+const postObservacionCliente = async (data) => {
+  return postFunction("clientes/postObservacionCliente", data);
+};
+const updateObservacionCliente = async (data) => {
+  return postFunction("clientes/updateObservacionCliente", data);
+};
 const clientesService = {
   postCliente,
   getClientes,
@@ -87,6 +96,9 @@ const clientesService = {
   postImagenesCliente,
   getImagenesClientes,
   getEstadoCliente,
+  getObservacionesCliente,
+  postObservacionCliente,
+  updateObservacionCliente,
 };
 
 export default clientesService;

@@ -10,6 +10,9 @@ import {
   getDateroByIdCliente,
   getEstadoCliente,
   postImagenesCliente,
+  getObservacionesCliente,
+  postObservacionCliente,
+  updateObservacionCliente,
   /*   postClientesMasivo, */
 } from "../controllers/clientesController.js";
 import { auth } from "../middlewares/auth.js";
@@ -45,6 +48,9 @@ clientesRouter.post("/getEstadoCliente", auth,   getEstadoCliente);
 clientesRouter.post("/getImagenesclientes", auth,   getImagenesClientes);
 clientesRouter.post("/eliminarImagenes", auth, eliminarImagenes);
 clientesRouter.post("/updateCliente", auth, updateCliente);
+clientesRouter.post("/getObservacionesCliente", auth, getObservacionesCliente);
+clientesRouter.post("/postObservacionCliente", auth, postObservacionCliente);
+clientesRouter.post("/updateObservacionCliente", auth, updateObservacionCliente);
 /* clientesRouter.post(
   "/postClientesMasivo",
   upload.single("file"),

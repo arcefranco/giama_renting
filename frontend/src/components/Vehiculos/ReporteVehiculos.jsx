@@ -238,6 +238,19 @@ const ReporteVehiculos = () => {
           />
         </Column>
         <Column dataField="fecha_ingreso" width={85} caption="Ingreso" dataType="date" alignment="center" />
+        <Column
+          dataField="tipo_ingreso"
+          caption="Tipo ingreso"
+          width={95}
+          alignment="center"
+          cellRender={({ data }) =>
+            String(data?.tipo_ingreso || "COMPRA").toUpperCase() === "COMODATO"
+              ? "Comodato"
+              : "Compra"
+          }
+        />
+        <Column dataField="concesionaria_comodato_nombre" caption="Concesionaria comodato" width={130} />
+        <Column dataField="nro_contrato_comodato" caption="Contrato comodato" width={120} />
         <Column dataField="precio_inicial" caption="Precio Inicial" alignment="right" width={100} format="currency" />
         <Column
           dataField="dominio_visible"

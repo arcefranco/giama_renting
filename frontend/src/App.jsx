@@ -39,6 +39,7 @@ import AdminRoute from "./utils/AdminRoute";
 import Egresos from "./components/Costos/Egresos";
 import Modelos from "./components/Parametros/Modelos/Modelos";
 import ProveedoresGPS from "./components/Parametros/ProveedoresGPS/ProveedoresGPS";
+import ProveedoresVehiculos from "./components/Parametros/ProveedoresVehiculos/ProveedoresVehiculos";
 import Sucursales from "./components/Parametros/Sucursales/Sucursales";
 import UpdateProveedorGPS from "./components/Parametros/ProveedoresGPS/UpdateProveedorGPS";
 import UpdateModelo from "./components/Parametros/Modelos/UpdateModelo";
@@ -98,7 +99,9 @@ function App() {
           <Route path='/vehiculos/ficha/:id/:anio/:mes' element={<FichaVehiculo />} />
           <Route path='/vehiculos/ficha/reporte' element={<ReporteFichasVehiculos />} />
           <Route path="/vehiculos/situacionFlota" element={<SituacionFlota />} />
-          <Route path="/vehiculos/remitos" element={<Remitos />} />
+          <Route element={<PrivateRoute allowedRoles={["1", "2", "4", "5", "6"]} />}>
+            <Route path="/vehiculos/remitos" element={<Remitos />} />
+          </Route>
           <Route element={<PrivateRoute allowedRoles={["1", "2", "4", "6", "7"]} />}>
             <Route path="/vehiculos/siniestros" element={<SiniestrosListado />} />
             <Route path="/vehiculos/siniestros/nuevo" element={<SiniestrosInspeccion />} />
@@ -122,9 +125,11 @@ function App() {
           <Route element={<PrivateRoute allowedRoles={["2"]} />}>
             <Route path='/costos/alta/ingresos' element={<AltaCostos />} />
           </Route>
-          <Route path="/pagosClientes/:id" element={<PagosClientes />} />
-          <Route path="/pagosClientes" element={<PagosClientes />} />
-          <Route path="/fichaCtaCte" element={<FichaCtaCte />} />
+          <Route element={<PrivateRoute allowedRoles={["2", "3", "4", "5"]} />}>
+            <Route path="/pagosClientes/:id" element={<PagosClientes />} />
+            <Route path="/pagosClientes" element={<PagosClientes />} />
+            <Route path="/fichaCtaCte" element={<FichaCtaCte />} />
+          </Route>
           <Route element={<PrivateRoute allowedRoles={["2"]} />}>
             <Route path='/costos/alta/egresos' element={<AltaCostos />} />
           </Route>
@@ -146,7 +151,7 @@ function App() {
           <Route element={<PrivateRoute allowedRoles={["2", "4"]} />}>
             <Route path='/costos/importaciones' element={<ImportacionesMultas />} />
           </Route>
-          <Route element={<PrivateRoute allowedRoles={["2", "3", "4"]} />}>
+          <Route element={<PrivateRoute allowedRoles={["2"]} />}>
             <Route path='/costos/importacionTelepases' element={<ImportacionesTelepases />} />
           </Route>
           <Route element={<PrivateRoute allowedRoles={["2"]} />}>
@@ -165,7 +170,7 @@ function App() {
           <Route element={<PrivateRoute allowedRoles={["2"]} />}>
             <Route path='/alquileres/contrato' element={<ContratoAlquiler />} />
           </Route>
-          <Route element={<PrivateRoute allowedRoles={["1", "2", "3", "4", "5", "6"]} />}>
+          <Route element={<PrivateRoute allowedRoles={["1", "2", "4", "5", "6"]} />}>
             <Route path='/alquileres/contrato-digital' element={<ContratoDigital />} />
             <Route path='/alquileres/contrato-digital/:idContrato' element={<ContratoDigital />} />
             <Route path='/alquileres/contrato-digital/ver/:idDigital' element={<ContratoDigital />} />
@@ -202,6 +207,7 @@ function App() {
           <Route element={<PrivateRoute allowedRoles={["1", "2"]} />}>
             <Route path='/parametros/modelos' element={<Modelos />} />
             <Route path='/parametros/modelos/:id' element={<UpdateModelo />} />
+            <Route path='/parametros/proveedoresVehiculos' element={<ProveedoresVehiculos />} />
           </Route>
           <Route element={<PrivateRoute allowedRoles={["1", "4"]} />}>
             <Route path='/parametros/sucursales' element={<Sucursales />} />

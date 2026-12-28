@@ -148,6 +148,46 @@ export const anularFacturaVentaVehiculo = async (id, data) => {
   return postFunction(`vehiculos/anular-factura-venta/${id}`, data);
 };
 
+export const getProximoNroComodato = async (concesionaria = "") => {
+  const query = concesionaria?.trim()
+    ? `?concesionaria=${encodeURIComponent(concesionaria.trim())}`
+    : "";
+  return getObjectFunction(`vehiculos/proximo-nro-comodato${query}`);
+};
+
+export const getConcesionarios = async () => {
+  return getFunction("vehiculos/concesionarios");
+};
+
+export const postConcesionario = async (data) => {
+  return postFunction("vehiculos/concesionarios", data);
+};
+
+export const toggleBloqueoConcesionario = async (id) => {
+  try {
+    const response = await axios.patch(
+      `${import.meta.env.VITE_REACT_APP_HOST}vehiculos/concesionarios/${id}/bloquear`,
+      {},
+      { withCredentials: true }
+    );
+    return response.data;
+  } catch (error) {
+    return ServiceErrorHandler(error, `vehiculos/concesionarios/${id}/bloquear`);
+  }
+};
+
+export const deleteConcesionario = async (id) => {
+  try {
+    const response = await axios.delete(
+      `${import.meta.env.VITE_REACT_APP_HOST}vehiculos/concesionarios/${id}`,
+      { withCredentials: true }
+    );
+    return response.data;
+  } catch (error) {
+    return ServiceErrorHandler(error, `vehiculos/concesionarios/${id}`);
+  }
+};
+
 const vehiculosService = {
   getVehiculos,
   getVehiculosById,
@@ -175,6 +215,11 @@ const vehiculosService = {
   anularRemito,
   getFacturaVentaVehiculo,
   anularFacturaVentaVehiculo,
+  getProximoNroComodato,
+  getConcesionarios,
+  postConcesionario,
+  toggleBloqueoConcesionario,
+  deleteConcesionario,
 };
 export default vehiculosService;
 
