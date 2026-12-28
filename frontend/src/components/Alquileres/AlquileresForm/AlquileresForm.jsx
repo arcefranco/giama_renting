@@ -379,7 +379,7 @@ const AlquileresForm = ({ modoContrato = false, onSubmitFinal,
           <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', marginBottom: '1rem' }}>
             <input
               type="checkbox"
-              id="sinGarantia"
+              id="sinAlquiler"
               checked={form.ingresa_alquiler === 0}
               onChange={(e) =>
                 setForm({
@@ -388,12 +388,19 @@ const AlquileresForm = ({ modoContrato = false, onSubmitFinal,
                   importe_neto: "",
                   importe_iva: "",
                   importe_total: "",
+                  debe_alquiler: "",
+                  debe_alquiler_neto: "",
+                  debe_alquiler_iva: "",
                   fecha_desde_alquiler: fechaDesdePorDefecto,
                   fecha_hasta_alquiler: fechaHastaPorDefecto
                 })
               }
             />
-            <label htmlFor="sinGarantia" style={{ marginLeft: '0.5rem' }}>No ingresa semana adelantada de alquiler</label>
+            <label htmlFor="sinAlquiler" style={{ marginLeft: '0.5rem' }}>
+              {vehiculo === "flota"
+                ? "No generar alquiler ni factura"
+                : "No ingresa semana adelantada de alquiler"}
+            </label>
           </div>
         </div>
 

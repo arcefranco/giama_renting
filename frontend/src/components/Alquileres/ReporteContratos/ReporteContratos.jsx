@@ -24,6 +24,7 @@ import { hasAdminAccess } from '../../../helpers/hasAdminAccess.js'
 
 import MovimientosUnidadModal from '../ContratoAlquiler/MovimientosUnidadModal';
 import ReportHeader from '../../ReportHeader/ReportHeader';
+import TableActionButton from '../../TableActionButton/TableActionButton';
 import DetalleRemitoModal from '../../Vehiculos/Remitos/DetalleRemitoModal.jsx';
 import FacturacionMasivaModal from './FacturacionMasivaModal.jsx';
 import ValoresModelosModal from './ValoresModelosModal.jsx';
@@ -207,32 +208,25 @@ const ReporteContratos = () => {
   const renderModificar = (data) => {
     if (!userRoles.includes("1") && !userRoles.includes("2")) return null;
     return (
-      <button
+      <TableActionButton
+        variant="primary"
         onClick={() => window.open(`${import.meta.env.VITE_BASENAME}contrato/actualizar/${data.data.id}`, '_blank')}
-        style={{
-          color: '#1976d2', fontSize: "11px",
-          textDecoration: 'underline', background: 'none', border: 'none',
-          cursor: 'pointer'
-        }}
       >
         Modificar
-      </button>
+      </TableActionButton>
     );
   }
 
   const renderContratoDigital = (data) => {
+    if (!["1", "2", "4", "5", "6"].some((r) => userRoles.includes(r))) return null;
     return (
-      <button
-        onClick={() => window.open(`${import.meta.env.VITE_BASENAME}alquileres/contrato-digital/${data.data.id}`, '_blank')}
-        style={{
-          color: '#12243f', fontSize: "11px", fontWeight: "600",
-          background: '#e7edf5', border: '1px solid #c9d7e8', borderRadius: '4px',
-          padding: '3px 8px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px'
-        }}
+      <TableActionButton
+        variant="primary"
         title="Generar o abrir Contrato Digital"
+        onClick={() => window.open(`${import.meta.env.VITE_BASENAME}alquileres/contrato-digital/${data.data.id}`, '_blank')}
       >
-        <IconFileText size={13} /> Oferta Digital
-      </button>
+        Oferta Digital
+      </TableActionButton>
     );
   }
 
@@ -246,7 +240,8 @@ const ReporteContratos = () => {
     const contratoInfo = `${dominio}${clienteNombre ? ` | ${clienteNombre}` : ""}`;
 
     return (
-      <button
+      <TableActionButton
+        variant="brand"
         onClick={() => {
           setModalMovimientos({
             visible: true,
@@ -254,26 +249,17 @@ const ReporteContratos = () => {
             contratoInfo
           });
         }}
-        style={{
-          color: '#800020', fontSize: "11px", fontWeight: "600",
-          textDecoration: 'underline', background: 'none', border: 'none',
-          cursor: 'pointer'
-        }}
       >
         Registrar Egreso / Ingreso
-      </button>
+      </TableActionButton>
     );
   }
 
   const renderModificarVehiculo = (data) => {
     if (!userRoles.includes("1") && !userRoles.includes("2") && !userRoles.includes("3") && !userRoles.includes("6")) return null;
     return (
-      <button
-        style={{
-          color: "blue", fontSize: "11px",
-          textDecoration: 'underline', background: 'none', border: 'none',
-          cursor: "pointer"
-        }}
+      <TableActionButton
+        variant="neutral"
         onClick={() => {
           setModalCambioVehiculo({
             visible: true,
@@ -284,7 +270,7 @@ const ReporteContratos = () => {
         }}
       >
         Modificar vehículo
-      </button>
+      </TableActionButton>
     )
   }
 
@@ -296,8 +282,22 @@ const ReporteContratos = () => {
 
     if (esEmpresa) {
       return (
-        <button
+        <TableActionButton
+          variant="success"
           onClick={() => {
+            if (!row.ultimo_alquiler_id) {
+              Swal.fire({
+                icon: 'warning',
+                title: 'No se puede renovar este contrato',
+                text: 'No se pudo realizar la renovación porque este contrato fue dado de alta sin un alquiler previo. Para facturarlo, utilizá Facturación Masiva.',
+                confirmButtonText: 'Entendido',
+                didOpen: () => {
+                  document.body.classList.remove('swal2-height-auto');
+                },
+              });
+              return;
+            }
+
             let fechaDesde = row.ultima_fecha_hasta || row.fecha_hasta;
             if (row.ultima_fecha_hasta) {
               const [year, month, day] = row.ultima_fecha_hasta.split('-');
@@ -308,9 +308,9 @@ const ReporteContratos = () => {
               fechaDesde = `${d.getFullYear()}-${m}-${dDay}`;
             }
 
-            // Buscar todos los contratos de la misma flota (mismo cliente) para permitir unificar contratos viejos con distintas fechas
+            // Buscar todos los contratos de la misma flota (mismo cliente) que tengan alquiler previo
             const contratosFlota = (esAVencer ? contratosAVencer : contratos)?.filter(
-              c => c.id_cliente === row.id_cliente
+              c => c.id_cliente === row.id_cliente && c.ultimo_alquiler_id
             ) || [];
 
             const vehiculosFlota = contratosFlota.map(c => {
@@ -334,28 +334,19 @@ const ReporteContratos = () => {
               alquileres_ids: contratosFlota.map(c => c.ultimo_alquiler_id),
             });
           }}
-          style={{
-            color: '#2e7d32', fontSize: "11px",
-            textDecoration: 'underline', background: 'none', border: 'none',
-            cursor: 'pointer', fontWeight: 'bold'
-          }}
         >
-          <i className="fa-solid fa-rotate" style={{ marginRight: '6px' }} aria-hidden="true"></i>Renovar Flota
-        </button>
+          Renovar Flota
+        </TableActionButton>
       );
     }
 
     return (
-      <button
+      <TableActionButton
+        variant="success"
         onClick={() => window.open(`${import.meta.env.VITE_BASENAME}alquileres/${data.data.id}`, '_blank')}
-        style={{
-          color: '#1976d2', fontSize: "11px",
-          textDecoration: 'underline', background: 'none', border: 'none',
-          cursor: 'pointer'
-        }}
       >
         Renovar alquiler
-      </button>
+      </TableActionButton>
     );
   }
 

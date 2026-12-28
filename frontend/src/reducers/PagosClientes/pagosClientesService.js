@@ -1,4 +1,5 @@
 import {
+  getFunction,
   postFunction,
   postArrayFunction,
   postObjectFunction
@@ -60,6 +61,18 @@ const anulacionDevolucionGarantia = async (data) => {
   return postFunction("ctacte/anulacionDevolucionGarantia", data);
 };
 
+const getDevolucionesSaldo = async () => {
+  return getFunction("ctacte/devolucionesSaldo");
+};
+
+const postDevolucionSaldo = async (data) => {
+  return postFunction("ctacte/devolucionSaldo", data);
+};
+
+const anulacionDevolucionSaldo = async (data) => {
+  return postFunction("ctacte/anulacionDevolucionSaldo", data);
+};
+
 const pagosClientesService = {
     postPago,
     ctacteCliente,
@@ -69,7 +82,10 @@ const pagosClientesService = {
     anulacionRecibo,
     anulacionDeuda,
     postDevolucionGarantia,
-    anulacionDevolucionGarantia
+    anulacionDevolucionGarantia,
+    getDevolucionesSaldo,
+    postDevolucionSaldo,
+    anulacionDevolucionSaldo
 }
 
 export default pagosClientesService;

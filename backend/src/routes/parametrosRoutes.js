@@ -13,6 +13,9 @@ import {
   getModeloById,
   getSucursalById,
   getProveedorGPSById,
+  getProveedoresVehiculoParam,
+  postProveedorVehiculo,
+  deleteProveedorVehiculo,
 } from "../controllers/parametrosController.js";
 import { auth } from "../middlewares/auth.js";
 
@@ -39,5 +42,8 @@ parametrosRouter.get("/getModelosVehiculos", auth, getModelosVehiculos);
 parametrosRouter.post("/getModeloById", auth, getModeloById);
 parametrosRouter.post("/getSucursalById", auth, getSucursalById);
 parametrosRouter.post("/getProveedorGPSById", auth, getProveedorGPSById);
+parametrosRouter.get("/proveedoresVehiculo", auth, getProveedoresVehiculoParam);
+parametrosRouter.post("/postProveedorVehiculo", auth, postProveedorVehiculo);
+parametrosRouter.post("/deleteProveedorVehiculo", auth, deleteProveedorVehiculo);
 
 export default parametrosRouter;

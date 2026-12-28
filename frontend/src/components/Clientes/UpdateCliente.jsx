@@ -8,6 +8,7 @@ import { paises } from '../../paises.js';
 import { ToastContainer, toast } from 'react-toastify';
 import { ClipLoader } from "react-spinners";
 import { useToastFeedback } from '../../customHooks/useToastFeedback.jsx';
+import ObservacionesClienteModal from './ObservacionesClienteModal/ObservacionesClienteModal';
 
 const UpdateCliente = () => {
   const { id } = useParams();
@@ -19,6 +20,7 @@ const UpdateCliente = () => {
   const [formValido, setFormValido] = useState(false);
   const [tiposResponsableClientes, setTiposResponsableClientes] = useState(null)
   const [tiposDocumentoClientes, setTiposDocumentoClientes] = useState(null)
+  const [modalObservacionesOpen, setModalObservacionesOpen] = useState(false);
   const [form, setFormData] = useState({
     nombre: '',
     apellido: '',
@@ -623,9 +625,30 @@ const UpdateCliente = () => {
                 onChange={handleChange} />
             </div>
             <div className={styles.inputContainer}>
-              <span>Observación del perfil del chofer</span>
-              <textarea name='observacion_perfil' value={form["observacion_perfil"]}
-                onChange={handleChange} />
+              <span>Observaciones del perfil (chófer / empresa)</span>
+              <textarea
+                name='observacion_perfil'
+                value={form["observacion_perfil"]}
+                readOnly
+                placeholder="Sin observaciones registradas"
+              />
+              <button
+                type="button"
+                onClick={() => setModalObservacionesOpen(true)}
+                style={{
+                  marginTop: '6px',
+                  backgroundColor: '#800020',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '6px',
+                  padding: '6px 12px',
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                  alignSelf: 'flex-start',
+                }}
+              >
+                Ver / Editar historial de observaciones
+              </button>
             </div>
             <div className={styles.inputContainer}>
               <span>Resolución datero</span>
@@ -673,6 +696,14 @@ const UpdateCliente = () => {
           Guardar Cambios
         </button>
       </div>
+      <ObservacionesClienteModal
+        isOpen={modalObservacionesOpen}
+        onClose={() => setModalObservacionesOpen(false)}
+        cliente={cliente?.[0]}
+        onObservacionSaved={(texto) =>
+          setFormData((prev) => ({ ...prev, observacion_perfil: texto }))
+        }
+      />
     </div>
   );
 };
