@@ -104,6 +104,15 @@ export const postCliente = async (req, res) => {
       message: `El CUIT ingresado no es válido`,
     });
   }
+  const obsInicial = observacion_perfil ? String(observacion_perfil).trim() : "";
+  if (obsInicial) {
+    try {
+      await ensureClientesObservacionesTableExists();
+    } catch (error) {
+      const { body } = handleError(error, "observaciones de cliente", acciones.post);
+      return res.send(body);
+    }
+  }
   const transaction = await giama_renting.transaction();
   let insertId;
   try {
@@ -231,6 +240,22 @@ const result = await giama_renting.query(
         transaction: transaction,
       }
     );
+    if (obsInicial) {
+      const autorObs = (usuario && String(usuario).trim()) || req.user?.user || "Sistema";
+      await giama_renting.query(
+        `INSERT INTO clientes_observaciones (cliente_id, observacion, usuario, fecha)
+         VALUES (:cliente_id, :observacion, :usuario, NOW())`,
+        {
+          replacements: {
+            cliente_id: insertId,
+            observacion: obsInicial,
+            usuario: autorObs,
+          },
+          type: QueryTypes.INSERT,
+          transaction: transaction,
+        }
+      );
+    }
   } catch (error) {
     console.log(error);
     transaction.rollback();
@@ -297,6 +322,15 @@ export const updateCliente = async (req, res) => {
   let resolucion_datero_final;
   let fecha_resolucion_datero_final;
   let usuario_resolucion_datero_final;
+  const obsInicial = observacion_perfil ? String(observacion_perfil).trim() : "";
+  if (obsInicial) {
+    try {
+      await ensureClientesObservacionesTableExists();
+    } catch (error) {
+      const { body } = handleError(error, "observaciones de cliente", acciones.post);
+      return res.send(body);
+    }
+  }
   const transaction = await giama_renting.transaction();
   const hoy = getTodayDate();
   const camposObligatorios = [
@@ -692,6 +726,202 @@ export const eliminarImagenes = async (req, res) => {
   } catch (error) {
     console.error("Error al eliminar imagen:", error);
     return res.send({ status: false, message: "Error al eliminar imagen" });
+  }
+};
+
+const ensureClientesObservacionesTableExists = async () => {
+  await giama_renting.query(`
+    CREATE TABLE IF NOT EXISTS clientes_observaciones (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      cliente_id INT NOT NULL,
+      observacion TEXT NOT NULL,
+      usuario VARCHAR(100) NULL,
+      fecha DATETIME DEFAULT CURRENT_TIMESTAMP,
+      usuario_edicion VARCHAR(100) NULL,
+      fecha_edicion DATETIME NULL,
+      INDEX idx_cliente_id (cliente_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
+};
+
+export const getObservacionesCliente = async (req, res) => {
+  const { cliente_id } = req.body;
+  if (!cliente_id) {
+    return res.send({ status: false, message: "El ID del cliente es obligatorio" });
+  }
+  try {
+    await ensureClientesObservacionesTableExists();
+    let observaciones = await giama_renting.query(
+      `SELECT id, cliente_id, observacion, usuario, fecha, usuario_edicion, fecha_edicion
+       FROM clientes_observaciones
+       WHERE cliente_id = :cliente_id
+       ORDER BY fecha DESC, id DESC`,
+      {
+        replacements: { cliente_id },
+        type: QueryTypes.SELECT,
+      }
+    );
+
+    const legacy = await giama_renting.query(
+      `SELECT d.observacion_perfil, c.usuario_ultima_modificacion, c.usuario_alta
+       FROM datero_clientes d
+       INNER JOIN clientes c ON c.id = d.id_cliente
+       WHERE d.id_cliente = :cliente_id
+       LIMIT 1`,
+      {
+        replacements: { cliente_id },
+        type: QueryTypes.SELECT,
+      }
+    );
+
+    if (legacy && legacy[0] && legacy[0].observacion_perfil && String(legacy[0].observacion_perfil).trim()) {
+      const obsTexto = String(legacy[0].observacion_perfil).trim();
+      const yaExiste = observaciones.some((o) => String(o.observacion || "").trim() === obsTexto);
+
+      if (!yaExiste) {
+        const usuarioObs =
+          legacy[0].usuario_ultima_modificacion ||
+          legacy[0].usuario_alta ||
+          "Sistema";
+        await giama_renting.query(
+          `INSERT INTO clientes_observaciones (cliente_id, observacion, usuario, fecha)
+           VALUES (:cliente_id, :observacion, :usuario, NULL)`,
+          {
+            replacements: {
+              cliente_id,
+              observacion: obsTexto,
+              usuario: usuarioObs,
+            },
+            type: QueryTypes.INSERT,
+          }
+        );
+        observaciones = await giama_renting.query(
+          `SELECT id, cliente_id, observacion, usuario, fecha, usuario_edicion, fecha_edicion
+           FROM clientes_observaciones
+           WHERE cliente_id = :cliente_id
+           ORDER BY fecha DESC, id DESC`,
+          {
+            replacements: { cliente_id },
+            type: QueryTypes.SELECT,
+          }
+        );
+      }
+    }
+
+    return res.send({ status: true, data: observaciones });
+  } catch (error) {
+    const { body } = handleError(error, "observaciones de cliente", acciones.get);
+    return res.send(body);
+  }
+};
+
+export const postObservacionCliente = async (req, res) => {
+  const { cliente_id, observacion, usuario } = req.body;
+  const obsLimpia = observacion ? String(observacion).trim() : "";
+  if (!cliente_id || !obsLimpia) {
+    return res.send({ status: false, message: "Campos requeridos incompletos" });
+  }
+  try {
+    const autor = (usuario && String(usuario).trim()) || req.user?.user || "Sistema";
+    await ensureClientesObservacionesTableExists();
+    const [insertId] = await giama_renting.query(
+      `INSERT INTO clientes_observaciones (cliente_id, observacion, usuario, fecha)
+       VALUES (:cliente_id, :observacion, :usuario, NOW())`,
+      {
+        replacements: {
+          cliente_id,
+          observacion: obsLimpia,
+          usuario: autor,
+        },
+        type: QueryTypes.INSERT,
+      }
+    );
+
+    await giama_renting.query(
+      `UPDATE datero_clientes SET observacion_perfil = :observacion WHERE id_cliente = :cliente_id`,
+      {
+        replacements: {
+          observacion: obsLimpia,
+          cliente_id,
+        },
+        type: QueryTypes.UPDATE,
+      }
+    );
+
+    return res.send({
+      status: true,
+      message: "Observación agregada con éxito",
+      data: { id: insertId },
+    });
+  } catch (error) {
+    const { body } = handleError(error, "observaciones de cliente", acciones.post);
+    return res.send(body);
+  }
+};
+
+export const updateObservacionCliente = async (req, res) => {
+  const { id, observacion, usuario } = req.body;
+  const obsLimpia = observacion ? String(observacion).trim() : "";
+  if (!id || !obsLimpia) {
+    return res.send({ status: false, message: "Campos requeridos incompletos" });
+  }
+  try {
+    const editor = (usuario && String(usuario).trim()) || req.user?.user || "Sistema";
+    await ensureClientesObservacionesTableExists();
+    const existing = await giama_renting.query(
+      `SELECT id, cliente_id FROM clientes_observaciones WHERE id = :id LIMIT 1`,
+      {
+        replacements: { id },
+        type: QueryTypes.SELECT,
+      }
+    );
+
+    if (!existing || !existing[0]) {
+      return res.send({ status: false, message: "Observación no encontrada" });
+    }
+
+    await giama_renting.query(
+      `UPDATE clientes_observaciones
+       SET observacion = :observacion, usuario_edicion = :usuario_edicion, fecha_edicion = NOW()
+       WHERE id = :id`,
+      {
+        replacements: {
+          observacion: obsLimpia,
+          usuario_edicion: editor,
+          id,
+        },
+        type: QueryTypes.UPDATE,
+      }
+    );
+
+    const ultima = await giama_renting.query(
+      `SELECT id FROM clientes_observaciones
+       WHERE cliente_id = :cliente_id
+       ORDER BY fecha DESC, id DESC
+       LIMIT 1`,
+      {
+        replacements: { cliente_id: existing[0].cliente_id },
+        type: QueryTypes.SELECT,
+      }
+    );
+
+    if (ultima && ultima[0] && Number(ultima[0].id) === Number(id)) {
+      await giama_renting.query(
+        `UPDATE datero_clientes SET observacion_perfil = :observacion WHERE id_cliente = :cliente_id`,
+        {
+          replacements: {
+            observacion: obsLimpia,
+            cliente_id: existing[0].cliente_id,
+          },
+          type: QueryTypes.UPDATE,
+        }
+      );
+    }
+
+    return res.send({ status: true, message: "Observación actualizada con éxito" });
+  } catch (error) {
+    const { body } = handleError(error, "observaciones de cliente", acciones.update);
+    return res.send(body);
   }
 };
 

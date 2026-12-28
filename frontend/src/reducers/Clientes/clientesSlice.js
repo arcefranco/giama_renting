@@ -7,10 +7,12 @@ const initialState = {
   cliente: [],
   datero: [],
   imagenes: [],
+  observacionesCliente: [],
   estado_cliente: null,
   isError: false,
   isSuccess: false,
   isLoading: false,
+  isLoadingObservaciones: false,
   message: "",
 };
 
@@ -106,6 +108,36 @@ export const updateCliente = createAsyncThunk(
     )
 );
 
+export const getObservacionesCliente = createAsyncThunk(
+  "getObservacionesCliente",
+  async (data, { rejectWithValue }) =>
+    handleAsyncThunk(
+      () => clientesService.getObservacionesCliente(data),
+      responses.array,
+      rejectWithValue
+    )
+);
+
+export const postObservacionCliente = createAsyncThunk(
+  "postObservacionCliente",
+  async (data, { rejectWithValue }) =>
+    handleAsyncThunk(
+      () => clientesService.postObservacionCliente(data),
+      responses.successObject,
+      rejectWithValue
+    )
+);
+
+export const updateObservacionCliente = createAsyncThunk(
+  "updateObservacionCliente",
+  async (data, { rejectWithValue }) =>
+    handleAsyncThunk(
+      () => clientesService.updateObservacionCliente(data),
+      responses.successObject,
+      rejectWithValue
+    )
+);
+
 export const clientesSlice = createSlice({
   name: "clientes",
   initialState,
@@ -121,6 +153,9 @@ export const clientesSlice = createSlice({
       state.isError = false;
       state.isSuccess = false;
       state.isLoading = false;
+    },
+    clearObservacionesCliente: (state) => {
+      state.observacionesCliente = [];
     },
   },
   extraReducers: (builder) => {
@@ -264,7 +299,49 @@ export const clientesSlice = createSlice({
       state.isSuccess = false;
       state.message = action.payload.message;
     });
+    builder.addCase(getObservacionesCliente.pending, (state) => {
+      state.isLoadingObservaciones = true;
+    });
+    builder.addCase(getObservacionesCliente.fulfilled, (state, action) => {
+      state.isLoadingObservaciones = false;
+      state.observacionesCliente = action.payload;
+    });
+    builder.addCase(getObservacionesCliente.rejected, (state, action) => {
+      state.isLoadingObservaciones = false;
+      state.isError = true;
+      state.message = action.payload?.message || "Error al obtener observaciones";
+    });
+    builder.addCase(postObservacionCliente.pending, (state) => {
+      state.isLoadingObservaciones = true;
+    });
+    builder.addCase(postObservacionCliente.fulfilled, (state, action) => {
+      state.isLoadingObservaciones = false;
+      state.isSuccess = true;
+      state.isError = false;
+      state.message = action.payload?.message || "Observación agregada con éxito";
+    });
+    builder.addCase(postObservacionCliente.rejected, (state, action) => {
+      state.isLoadingObservaciones = false;
+      state.isError = true;
+      state.isSuccess = false;
+      state.message = action.payload?.message || "Error al agregar observación";
+    });
+    builder.addCase(updateObservacionCliente.pending, (state) => {
+      state.isLoadingObservaciones = true;
+    });
+    builder.addCase(updateObservacionCliente.fulfilled, (state, action) => {
+      state.isLoadingObservaciones = false;
+      state.isSuccess = true;
+      state.isError = false;
+      state.message = action.payload?.message || "Observación actualizada con éxito";
+    });
+    builder.addCase(updateObservacionCliente.rejected, (state, action) => {
+      state.isLoadingObservaciones = false;
+      state.isError = true;
+      state.isSuccess = false;
+      state.message = action.payload?.message || "Error al actualizar observación";
+    });
   },
 });
-export const { reset, resetEstadoCliente } = clientesSlice.actions;
+export const { reset, resetEstadoCliente, clearObservacionesCliente } = clientesSlice.actions;
 export default clientesSlice.reducer;
